@@ -3,14 +3,14 @@
 ## Install the development snapshot
 
 Use Julia 1.10.8 or newer. This manual uses Julia package version
-`0.2.0-DEV` at commit `8798dc370d35a1459b3e708517e00f8dbe669554`. Install it in a
+`0.2.0-DEV` at commit `c434e1d08bba148065a943b162c7fc3b8ce86ad1`. Install it in a
 dedicated analysis project:
 
 ```julia
 using Pkg
 Pkg.activate("rating-analysis")
 Pkg.add(url="https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl",
-        rev="8798dc370d35a1459b3e708517e00f8dbe669554")
+        rev="c434e1d08bba148065a943b162c7fc3b8ce86ad1")
 using BayesianMGMFRM
 pkgversion(BayesianMGMFRM)  # v"0.2.0-DEV"
 ```
