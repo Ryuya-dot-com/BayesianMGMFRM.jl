@@ -42,7 +42,7 @@ also run offline from saved `mgmfrm_r_fit` objects and portable handoffs.
 ## Quick Start
 
 Install Julia 1.10.8 or newer. Download and extract the
-[R wrapper snapshot](https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl/archive/refs/tags/snapshot-v0.2-20261128-r4.tar.gz).
+[R wrapper snapshot](https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl/archive/0af47bcde30c1493da43852fbdeccc1bba465bdd.tar.gz).
 From its root directory, install the R package and connect to Julia:
 
 ```r
