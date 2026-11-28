@@ -919,6 +919,23 @@ function _diagnostic_tail_mcse(observed, replicated, chains; complete_chains=tru
     return B._classification_mean(replicated .>= observed, chains).mcse
 end
 
+# Center the observed and replicated sides separately on the same fixed set of
+# eligible pairs. A constant replicated score must not suppress an observed Q3.
+function _q3_draw_summary!(adjusted, raw)
+    if !all(isfinite, raw)
+        fill!(adjusted, NaN)
+        return (NaN, NaN, NaN, NaN)
+    end
+    center = mean(raw)
+    largest = maximum(raw)
+    if length(raw) == 1
+        fill!(adjusted, NaN)
+        return (center, largest, NaN, NaN)
+    end
+    adjusted .= raw .- center
+    return (center, largest, maximum(adjusted), maximum(abs, adjusted))
+end
+
 function _mrcml_residual_correlation(
         t::AbstractTarget,
         f::Fit;
@@ -993,18 +1010,20 @@ function _mrcml_residual_correlation(
     scores = _diagnostic_scores(t)
     obs_b = [scores[n][t.category[n] - first(t.supports[t.group[n]]) + 1] for n in 1:n_obs]
 
+    max_draws === nothing || max_draws >= 10 || throw(ArgumentError("max_draws must be >= 10 when specified"))
     draws = f.record.run.draws
     S_tot = size(draws, 1)
     eval_indices = if max_draws === nothing || S_tot <= Int(max_draws)
         collect(1:S_tot)
     else
         md = Int(max_draws)
-        md >= 10 || throw(ArgumentError("max_draws must be >= 10 when specified"))
         unique!(Int[round(Int, 1 + (k - 1) * (S_tot - 1) / (md - 1)) for k in 1:md])
     end
     n_eval = length(eval_indices)
     tail_mcse(obs, rep) = _diagnostic_tail_mcse(obs, rep, f.record.run.controls.chains;
         complete_chains=n_eval==S_tot)
+    adjusted_tail_mcse(obs, rep) = n_pairs < 2 ?
+        (; value=missing, status=:insufficient_pairs) : tail_mcse(obs, rep)
 
     # Averaging logits preserves the posterior-mean model predictor; averaging
     # raw noncentered coordinates would replace E[sigma*z] by E[sigma]*E[z].
@@ -1097,24 +1116,10 @@ function _mrcml_residual_correlation(
 
         obs_row = view(q3_obs_draws, e_idx, :)
         rep_row = view(q3_rep_draws, e_idx, :)
-        if all(isfinite, obs_row) && all(isfinite, rep_row)
-            mo = mean(obs_row)
-            mr = mean(rep_row)
-            mean_q3_obs[e_idx] = mo
-            mean_q3_rep[e_idx] = mr
-            max_q3_obs[e_idx] = maximum(obs_row)
-            max_q3_rep[e_idx] = maximum(rep_row)
-            for p_idx in 1:n_pairs
-                adj_obs_draws[e_idx, p_idx] = obs_row[p_idx] - mo
-                adj_rep_draws[e_idx, p_idx] = rep_row[p_idx] - mr
-            end
-            adj_o = view(adj_obs_draws, e_idx, :)
-            adj_r = view(adj_rep_draws, e_idx, :)
-            max_adj_obs[e_idx] = maximum(adj_o)
-            max_adj_rep[e_idx] = maximum(adj_r)
-            max_abs_adj_obs[e_idx] = maximum(abs, adj_o)
-            max_abs_adj_rep[e_idx] = maximum(abs, adj_r)
-        end
+        mean_q3_obs[e_idx], max_q3_obs[e_idx], max_adj_obs[e_idx], max_abs_adj_obs[e_idx] =
+            _q3_draw_summary!(view(adj_obs_draws, e_idx, :), obs_row)
+        mean_q3_rep[e_idx], max_q3_rep[e_idx], max_adj_rep[e_idx], max_abs_adj_rep[e_idx] =
+            _q3_draw_summary!(view(adj_rep_draws, e_idx, :), rep_row)
     end
 
     # Plug-in residuals at the posterior mean of model-scale logit predictors.
@@ -1141,7 +1146,7 @@ function _mrcml_residual_correlation(
     end
     plugin_q3_vec = Float64[_pearson_corr_subset(cell_obs_mat, cell_obs_mat, pair_list[p_idx][1], pair_list[p_idx][2], pair_units[p_idx]) for p_idx in 1:n_pairs]
     plugin_mean_q3 = all(isfinite, plugin_q3_vec) ? mean(plugin_q3_vec) : NaN
-    plugin_adj_vec = Float64[isfinite(plugin_mean_q3) ? (plugin_q3_vec[p_idx] - plugin_mean_q3) : NaN for p_idx in 1:n_pairs]
+    plugin_adj_vec = n_pairs >= 2 ? plugin_q3_vec .- plugin_mean_q3 : fill(NaN, n_pairs)
 
     rows = map(1:n_pairs) do p_idx
         ca, cb = pair_list[p_idx]
@@ -1163,6 +1168,8 @@ function _mrcml_residual_correlation(
             level_1 = by_fb.levels[ca],
             level_2 = by_fb.levels[cb],
             n_common_units = length(pair_units[p_idx]),
+            n_paired_raw_draws = length(valid_pairs_s),
+            n_paired_adjusted_draws = length(valid_adj_s),
             q3_mean = isempty(vo) ? NaN : mean(vo),
             q3_sd = length(vo) >= 2 ? std(vo) : NaN,
             q3_lower = isempty(vo) ? NaN : quantile(vo, lo),
@@ -1176,7 +1183,7 @@ function _mrcml_residual_correlation(
             adjusted_q3_upper = isempty(ao) ? NaN : quantile(ao, hi),
             replicated_adjusted_q3_mean = isempty(ar) ? NaN : mean(ar),
             ppp_adjusted_q3_upper = ppp_adj_hi,
-            ppp_adjusted_q3_upper_mcse = tail_mcse(view(adj_obs_draws,:,p_idx),view(adj_rep_draws,:,p_idx)),
+            ppp_adjusted_q3_upper_mcse = adjusted_tail_mcse(view(adj_obs_draws,:,p_idx),view(adj_rep_draws,:,p_idx)),
             ppp_adjusted_q3_twosided = ppp_adj_2,
             plugin_q3 = plugin_q3_vec[p_idx],
             plugin_adjusted_q3 = plugin_adj_vec[p_idx],
@@ -1185,23 +1192,34 @@ function _mrcml_residual_correlation(
     end
 
     val_g = Int[s for s in 1:n_eval if isfinite(mean_q3_obs[s]) && isfinite(mean_q3_rep[s])]
+    val_adj = [s for s in val_g if isfinite(max_adj_obs[s]) && isfinite(max_adj_rep[s])]
+    function finite_mean(values)
+        defined = filter(isfinite, values)
+        return isempty(defined) ? NaN : mean(defined)
+    end
     global_summary = (;
-        mean_q3_obs = isempty(val_g) ? NaN : mean(mean_q3_obs[s] for s in val_g),
-        mean_q3_rep = isempty(val_g) ? NaN : mean(mean_q3_rep[s] for s in val_g),
+        adjusted_q3_status = n_pairs < 2 ? :insufficient_pairs :
+            isempty(val_adj) ? :no_complete_draws :
+            length(val_adj) < n_eval ? :partially_defined : :defined,
+        n_observed_adjusted_draws = count(isfinite, max_adj_obs),
+        n_replicated_adjusted_draws = count(isfinite, max_adj_rep),
+        n_pairs, n_paired_raw_draws = length(val_g), n_paired_adjusted_draws = length(val_adj),
+        mean_q3_obs = finite_mean(mean_q3_obs),
+        mean_q3_rep = finite_mean(mean_q3_rep),
         ppp_mean_q3 = isempty(val_g) ? NaN : mean(mean_q3_rep[s] >= mean_q3_obs[s] for s in val_g),
         ppp_mean_q3_mcse = tail_mcse(mean_q3_obs, mean_q3_rep),
-        max_q3_obs = isempty(val_g) ? NaN : mean(max_q3_obs[s] for s in val_g),
-        max_q3_rep = isempty(val_g) ? NaN : mean(max_q3_rep[s] for s in val_g),
+        max_q3_obs = finite_mean(max_q3_obs),
+        max_q3_rep = finite_mean(max_q3_rep),
         ppp_max_q3 = isempty(val_g) ? NaN : mean(max_q3_rep[s] >= max_q3_obs[s] for s in val_g),
         ppp_max_q3_mcse = tail_mcse(max_q3_obs, max_q3_rep),
-        max_adjusted_q3_obs = isempty(val_g) ? NaN : mean(max_adj_obs[s] for s in val_g),
-        max_adjusted_q3_rep = isempty(val_g) ? NaN : mean(max_adj_rep[s] for s in val_g),
-        ppp_max_adjusted_q3 = isempty(val_g) ? NaN : mean(max_adj_rep[s] >= max_adj_obs[s] for s in val_g),
-        ppp_max_adjusted_q3_mcse = tail_mcse(max_adj_obs, max_adj_rep),
-        max_abs_adjusted_q3_obs = isempty(val_g) ? NaN : mean(max_abs_adj_obs[s] for s in val_g),
-        max_abs_adjusted_q3_rep = isempty(val_g) ? NaN : mean(max_abs_adj_rep[s] for s in val_g),
-        ppp_max_abs_adjusted_q3 = isempty(val_g) ? NaN : mean(max_abs_adj_rep[s] >= max_abs_adj_obs[s] for s in val_g),
-        ppp_max_abs_adjusted_q3_mcse = tail_mcse(max_abs_adj_obs, max_abs_adj_rep),
+        max_adjusted_q3_obs = finite_mean(max_adj_obs),
+        max_adjusted_q3_rep = finite_mean(max_adj_rep),
+        ppp_max_adjusted_q3 = isempty(val_adj) ? NaN : mean(max_adj_rep[s] >= max_adj_obs[s] for s in val_adj),
+        ppp_max_adjusted_q3_mcse = adjusted_tail_mcse(max_adj_obs, max_adj_rep),
+        max_abs_adjusted_q3_obs = finite_mean(max_abs_adj_obs),
+        max_abs_adjusted_q3_rep = finite_mean(max_abs_adj_rep),
+        ppp_max_abs_adjusted_q3 = isempty(val_adj) ? NaN : mean(max_abs_adj_rep[s] >= max_abs_adj_obs[s] for s in val_adj),
+        ppp_max_abs_adjusted_q3_mcse = adjusted_tail_mcse(max_abs_adj_obs, max_abs_adj_rep),
         plugin_mean_q3,
         plugin_max_q3 = all(isfinite, plugin_q3_vec) ? maximum(plugin_q3_vec) : NaN,
         plugin_max_adjusted_q3 = all(isfinite, plugin_adj_vec) ? maximum(plugin_adj_vec) : NaN,

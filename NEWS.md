@@ -2,6 +2,10 @@
 
 ## 0.2.0-DEV (unreleased)
 
+- A single eligible criterion pair retains raw Q3 and its predictive comparison.
+  Mean-adjusted Q3 and its predictive tails require at least two pairs.
+  Julia and R use the same five-unit default for pair eligibility and report
+  the adjustment status and the number of contributing draws.
 - Aligned scalar GMFRM threshold defaults across Julia table, `FacetData` and
   R inputs. Rater or joint item/rater slopes default to rater thresholds;
   item-only slopes default to item thresholds. Specify the previous step owner

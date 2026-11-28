@@ -426,30 +426,30 @@ function _resolve_ability_sd_prior(ability_sd_prior::String)
 end
 
 function _compact_residual_correlation(fit, facet_names::Vector{String}, seed::Int)
-    target_facet = if "item" in facet_names
-        :item
-    elseif "criterion" in facet_names
+    target_facet = if "criterion" in facet_names
         :criterion
+    elseif "item" in facet_names
+        :item
     else
         return nothing
     end
-    n_draws = size(fit.record.run.draws, 1)
     rc = try
         BayesianMGMFRM.diagnostics(fit;
             kind = :residual_correlation,
             by = target_facet,
             unit = :auto,
-            min_common_units = 3,
-            max_draws = min(500, n_draws),
+            max_draws = 500,
             seed = seed)
-    catch
-        return nothing
+    catch err
+        err isa ArgumentError || rethrow()
+        return (; facet=target_facet, pairs=NamedTuple[], warnings=[sprint(showerror, err)])
     end
     return (;
         schema = rc.schema,
         facet = rc.by,
         unit = rc.unit,
         unit_binding = rc.unit_binding,
+        min_common_units = rc.min_common_units,
         n_units = rc.n_units,
         level = rc.level,
         n_draws_evaluated = rc.n_draws_evaluated,

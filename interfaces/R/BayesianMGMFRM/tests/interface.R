@@ -864,6 +864,21 @@ if (nzchar(source_dir)) {
     all(rc_1d$pairs$level_2 %in% unique(ratings$item)),
     is.numeric(rc_1d$summary$ppp_mean_q3)
   )
+  two_item <- ratings[ratings$item %in% unique(ratings$item)[1:2], ]
+  two_fit <- suppressWarnings(fit_mgmfrm(two_item, 0:3,
+    chains = 2L, warmup = 20L, draws = 20L, seed = 95L))
+  two_q3 <- diagnostics_mgmfrm(two_fit, "residual_correlation")
+  stopifnot(two_q3$min_common_units == 5, nrow(two_q3$pairs) == 1L,
+    identical(two_q3$summary$adjusted_q3_status, "insufficient_pairs"),
+    two_q3$pairs$n_paired_raw_draws > 0, two_q3$pairs$n_paired_adjusted_draws == 0,
+    is.finite(two_q3$pairs$q3_mean), is.na(two_q3$pairs$adjusted_q3_mean),
+    is.na(two_q3$pairs$ppp_adjusted_q3_upper))
+  tiny <- two_item[two_item$person %in% unique(two_item$person)[1:2] &
+                   two_item$rater %in% unique(two_item$rater)[1:2], ]
+  tiny_fit <- suppressWarnings(fit_mgmfrm(tiny, 0:3,
+    chains = 2L, warmup = 20L, draws = 20L, seed = 94L))
+  tiny_q3 <- diagnostics_mgmfrm(tiny_fit, "residual_correlation")
+  stopifnot(nrow(tiny_q3$pairs) == 0L, any(grepl("no facet pairs", tiny_q3$warnings)))
   fit_gm_si <- suppressWarnings(fit_mgmfrm(
     ratings, 0:3, model = "gmfrm", slope = "rater", steps = "item",
     chains = 2L, warmup = 15L, draws = 15L, seed = 98L

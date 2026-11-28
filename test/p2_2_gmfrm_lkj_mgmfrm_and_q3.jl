@@ -433,6 +433,46 @@ end
         @test minimum(r.adjusted_q3_mean for r in rc_2d.rows) < -0.15
         @test rc_2d.global_summary.ppp_max_abs_adjusted_q3 < 0.05
 
+        draw_summary! = BayesianMGMFRM.AdditiveFacets._q3_draw_summary!
+        obs_adj, rep_adj = fill(NaN, 3), fill(NaN, 3)
+        observed = draw_summary!(obs_adj, [.2, .1, -.3])
+        replicated = draw_summary!(rep_adj, [.4, NaN, -.2])
+        @test observed[1] ≈ 0 atol=1e-15
+        @test obs_adj ≈ [.2, .1, -.3]
+        @test all(isnan, replicated) && all(isnan, rep_adj)
+        two_pairs = zeros(2)
+        @test draw_summary!(two_pairs, [.5, -.5]) == (0., .5, .5, .5)
+        @test two_pairs == [.5, -.5]
+        @test rc_null.global_summary.adjusted_q3_status === :defined
+        @test rc_null.global_summary.n_paired_adjusted_draws == rc_null.n_draws_evaluated
+
+        # Keep a third observed item with only four shared events. Only the
+        # first two items meet the default five-event threshold.
+        items = unique(tbl_null.item)
+        keep = findall(i -> tbl_null.item[i] in items[1:2], eachindex(tbl_null.item))
+        append!(keep, first(findall(==(items[3]), tbl_null.item), 4))
+        sparse_data = map(col -> col[sort(keep)], tbl_null)
+        short = fit(mfrm_spec(sparse_data; facets=(item=:item, rater=:rater),
+            assessment=:assessment, steps=:global, category_levels=0:3, prior=:default);
+            chains=2, warmup=30, ndraws=30, seed=305, progress=false)
+        sparse = diagnostics(short; kind=:residual_correlation, unit=:event)
+        row, g = only(sparse.rows), sparse.global_summary
+        @test sparse.n_levels == 3 && sparse.n_pairs == 1
+        @test g.adjusted_q3_status === :insufficient_pairs
+        @test row.n_paired_raw_draws == g.n_paired_raw_draws == sparse.n_draws_evaluated
+        @test row.n_paired_adjusted_draws == g.n_paired_adjusted_draws == 0
+        @test isfinite(row.q3_mean) && isfinite(row.plugin_q3) && isfinite(row.ppp_q3_upper)
+        @test row.q3_mean ≈ g.mean_q3_obs && row.ppp_q3_upper == g.ppp_mean_q3
+        @test all(isnan, (row.adjusted_q3_mean, row.adjusted_q3_lower, row.adjusted_q3_upper,
+            row.replicated_adjusted_q3_mean, row.ppp_adjusted_q3_upper, row.ppp_adjusted_q3_twosided,
+            row.plugin_adjusted_q3, g.max_adjusted_q3_obs, g.max_adjusted_q3_rep, g.ppp_max_adjusted_q3,
+            g.max_abs_adjusted_q3_obs, g.max_abs_adjusted_q3_rep, g.ppp_max_abs_adjusted_q3,
+            g.plugin_max_adjusted_q3, g.plugin_max_abs_adjusted_q3))
+        @test all(m -> ismissing(m.value) && m.status === :insufficient_pairs,
+            (row.ppp_adjusted_q3_upper_mcse, g.ppp_max_adjusted_q3_mcse, g.ppp_max_abs_adjusted_q3_mcse))
+        @test_throws ArgumentError diagnostics(short; kind=:residual_correlation, min_common_units=1000)
+        @test_throws ArgumentError diagnostics(short; kind=:residual_correlation, max_draws=1)
+
         # Cross-family compare_models on identical rating observations (2D LKJ vs 1D MRCML)
         Q2 = Bool[1 0; 1 0; 0 1; 0 1]
         sp_mg2 = mfrm_spec(tbl_2d;

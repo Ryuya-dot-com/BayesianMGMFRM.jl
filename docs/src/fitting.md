@@ -135,7 +135,16 @@ used item-owned thresholds; specify `steps = :item` to reproduce them. Earlier
 For event-level residual correlations, declare `assessment` when distinct
 performances can be rated by the same judge. The report's `unit_binding` shows
 whether it used assessment IDs, performance IDs and raters, or a grouping
-inferred from the observed facets.
+inferred from the observed facets. Each pair needs at least `min_common_units`
+shared units (five by default in Julia and R). Earlier R snapshots used three;
+set `min_common_units=3` in Julia to reproduce that support rule. With one eligible
+pair, use raw Q3 and its posterior predictive comparison. Mean-adjusted Q3
+requires at least two pairs. Check `global_summary.adjusted_q3_status` (in R,
+`summary$adjusted_q3_status`) and `n_paired_adjusted_draws`. A draw contributes
+to the adjusted comparison only when every eligible pair has a finite correlation
+in both the observed and replicated ratings, keeping the reference set fixed.
+Observed and replicated summaries retain their own available draws. A constant
+replicate can reduce the paired denominator without changing the observed estimate.
 
 Rating-scale (`steps = :global`), partial-credit (`steps = :item`), and
 rater-scale (`steps = :rater`) regimes share the same workflow. Declaring

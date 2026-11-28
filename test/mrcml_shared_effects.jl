@@ -44,7 +44,7 @@ opts=(;person=:person,score=:score,facets=(rater=:rater,item=:item,event=:event)
         end
     end
     bad=merge(data,(;event=data.person))
-    @test !validate_design(mfrm_spec(bad;opts...,prior=:default)).passed
+    @test_throws "assessment ID" mfrm_spec(bad;opts...,prior=:default)
     @test_throws ArgumentError mfrm_spec(data;opts...,prior=:none)
 end
 @testset "Fixed calibration preserves a freely estimated group origin" begin
