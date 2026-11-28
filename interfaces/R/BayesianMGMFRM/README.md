@@ -63,7 +63,7 @@ diagnostics_mgmfrm(fit, type = "reliability")
 ```
 
 The R wrapper is version `0.2.0`. Its default setup installs the Julia
-`0.2.0-DEV` engine at commit `ae61f103b14d8b3af6ba459b37020627dd58a98d`.
+`0.2.0-DEV` engine at commit `8798dc370d35a1459b3e708517e00f8dbe669554`.
 After fitting, `fit$metadata$bridge_source` records this SHA and
 `fit$metadata$package_version` records the Julia package version.
 
