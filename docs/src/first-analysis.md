@@ -169,14 +169,12 @@ rules.
 
 ### Person reliability
 
-`reliability(fitted; facet = :person, interval = 0.90)` separates two
-distinct quantities:
-
-- **Finite-cohort posterior reliability:** `0.290` (90% CI `[0.000, 0.767]`)
-- **Population marginal reliability** (using the compiled per-draw
-  `residual_sd[person]`): `0.512` (90% CI `[0.033, 0.863]`)
-
-Wide intervals are expected with only 12 people and 6 ratings per person.
+`reliability(fitted; facet = :person)` gives **0.290** for these 12 people
+(numerical MCSE **0.0059**). It measures how much of the posterior variation
+in their centered abilities is attributable to differences between their
+posterior means. The MCSE describes the precision of the calculation. The
+API returns a single finite-cohort estimate; population reliability for a
+future group requires specifying the population and rating design.
 
 ### Posterior predictive check (PPC)
 

@@ -113,19 +113,32 @@ function _allocation(person, people, facets, group, supports, dimension)
       missing_levels=missing,stored_design_nonzeros=nnz(a))
 end
 
+function _check_assessment_owners(table, columns, person, facets)
+    columns.assessment === nothing && return
+    ids = table[columns.assessment]
+    rater = findfirst(b -> b.name === :rater, facets)
+    performance = columns.performance === nothing ? nothing : table[columns.performance]
+    first_row = Dict{Any,Int}()
+    for i in eachindex(ids)
+        j = get!(first_row, ids[i], i)
+        if person[i] != person[j] ||
+           (rater !== nothing && facets[rater].index[i] != facets[rater].index[j]) ||
+           (performance !== nothing && !isequal(performance[i], performance[j]))
+            throw(ArgumentError("assessment ID $(repr(ids[i])) at rows $j and $i spans multiple people, raters, or performances; supply a unique ID for each rating event"))
+        end
+    end
+    return
+end
+
 function _groups(table, columns, person, facets)
     n=length(person); perf=columns.performance; assessment=columns.assessment
-    seen=Dict{Any,Int}(); counts=Dict{Any,Int}(); amap=Dict{Any,Any}()
+    seen=Dict{Any,Int}(); counts=Dict{Any,Int}()
+    _check_assessment_owners(table, columns, person, facets)
     for i in 1:n
         if perf!==nothing
             id=table[perf][i]
             get(seen,id,person[i])==person[i] || throw(ArgumentError("a performance ID belongs to multiple persons"))
             seen[id]=person[i];counts[id]=get(counts,id,0)+1
-            if assessment!==nothing
-                aid=table[assessment][i]
-                get(amap,aid,id)==id || throw(ArgumentError("an assessment ID belongs to multiple performances"))
-                amap[aid]=id
-            end
         end
     end
     identities=Set{Tuple}()
@@ -865,16 +878,16 @@ function mfrm_spec(spec::FacetSpec; fixed_calibration=nothing, calibration=nothi
     if !isnothing(d.columns.rater)
         table = merge(table, (rater=d.rater_levels[d.rater],))
     end
-    assessment = nothing
+    performance = nothing
     if haskey(d.optional,:response_id)
         table = merge(table, (response_id=d.optional_levels[:response_id][d.optional[:response_id]],))
-        assessment = :response_id
+        performance = :response_id
     end
     levels = (person=d.person_levels, facets=facet_levels)
     ma = hasproperty(d.columns, :missing_audit) ? deepcopy(d.columns.missing_audit) : nothing
     return mfrm_spec(table; person=:person, score=:score, facets,
         steps=spec.thresholds === :rating_scale ? :global : :item, category_levels=d.category_levels,
-        levels, fixed_calibration, calibration, prior, prior_sd, intercept, assessment, interactions,
+        levels, fixed_calibration, calibration, prior, prior_sd, intercept, performance, interactions,
         missing_audit = ma)
 end
 

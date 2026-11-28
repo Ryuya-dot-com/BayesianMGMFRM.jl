@@ -81,7 +81,7 @@ function result(fitted, prepared = inputs(); ppc_seed::Int = 2026112402, fit_sta
     r2_vs_r1 = contrast(fitted; facet = :rater, left = "R2", right = "R1", interval = 0.90)
     raters = facet_summary(fitted; facet = :rater, interval = 0.90)
     fit_stats = diagnostics(fitted; kind = :fit_statistics, by = :rater, level = 0.90, seed = fit_stats_seed)
-    rel = reliability(fitted; facet = :person, interval = 0.90)
+    rel = reliability(fitted; facet = :person)
     ppc = predictive_check(fitted; ndraws = 1000, seed = ppc_seed, interval = 0.90)
     qualified = numerical_checks_pass(q_rep, r2_vs_r1)
     return (;
@@ -141,7 +141,9 @@ function print_result(io::IO, r)
         println(io, "  $(row.level): Infit mean=$(round(row.infit_mnsq_mean; digits = 3)) [$(round(row.infit_mnsq_lower; digits = 3)), $(round(row.infit_mnsq_upper; digits = 3))] (plug-in $(round(row.plugin_infit_mnsq; digits = 3))); ",
             "Outfit mean=$(round(row.outfit_mnsq_mean; digits = 3)) [$(round(row.outfit_mnsq_lower; digits = 3)), $(round(row.outfit_mnsq_upper; digits = 3))] (plug-in $(round(row.plugin_outfit_mnsq; digits = 3))).")
     end
-    println(io, "Person finite-cohort reliability = $(round(r.reliability.reliability; digits = 3)); numerical MCSE = $(r.reliability.mcse.value).")
+    mcse = r.reliability.mcse.value
+    precision = ismissing(mcse) ? "unavailable" : string(round(mcse; digits = 4))
+    println(io, "Finite-cohort person reliability = $(round(r.reliability.reliability; digits = 3)) (numerical MCSE = $precision).")
     println(io, "Passing numerical checks does not establish model adequacy or interval calibration.")
 end
 

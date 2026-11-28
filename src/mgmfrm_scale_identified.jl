@@ -967,11 +967,13 @@ function model(spec::B.FacetSpec; prior::Prior = Prior())
     )
 end
 
+_gmfrm_default_steps(slope) = slope === :item ? :item : :rater
+
 function gmfrm_model(
         fd::B.FacetData;
         prior::Union{Nothing, Prior} = nothing,
         slope::Symbol = :rater,
-        steps::Symbol = :rater,
+        steps::Symbol = _gmfrm_default_steps(slope),
         logit_scale::Real = 1.0,
         scale_identification::Symbol = :geometric_mean_one,
         anchor_items = nothing,

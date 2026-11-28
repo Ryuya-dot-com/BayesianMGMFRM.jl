@@ -158,10 +158,9 @@ own; it is not an empirical study.
 > negative and positive values, these ratings did not establish a clear
 > directional difference in severity between R2 and R1; this reflects estimation
 > uncertainty under the small design and does not prove rater equivalence.
-> Posterior-integrated rater Infit/Outfit MNSQ means (90% intervals) and both
-> finite-cohort (`0.290 [0.000, 0.767]`) and population marginal
-> (`0.512 [0.033, 0.863]`) person reliabilities were reported alongside a
-> SHA-256 verified `PortableHandoff` joint-draw export.
+> Finite-cohort person reliability was **0.290** (numerical MCSE **0.0059**)
+> for these 12 people. Posterior-integrated rater Infit/Outfit MNSQ means and
+> their 90% intervals accompanied the verified joint-draw export.
 
 !!! note "Legacy reference-coded template (`0.1.x`)"
     The earlier `0.1.x` reference-coded walkthrough (`R1 = 0`, `I1 = 0`, fixed

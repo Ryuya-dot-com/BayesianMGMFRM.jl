@@ -50,6 +50,13 @@ function checks(directory; teaching_fit = nothing, minimal_fit = nothing)
         @test !answer.result.numerically_qualified
         @test occursin("Withhold", answer.result.interpretation)
         @test answer.result.ppc.ndraws == 1000
+        rel = answer.result.reliability
+        @test rel.scope === :finite_cohort_posterior_functional_not_design_reliability
+        @test ismissing(rel.reliability_lower) && ismissing(rel.reliability_upper)
+        @test ismissing(rel.population_marginal_reliability)
+        text = read(joinpath(answer.directory, "answer.txt"), String)
+        mcse = ismissing(rel.mcse.value) ? "unavailable" : string(round(rel.mcse.value; digits=4))
+        @test occursin("Finite-cohort person reliability = $(round(rel.reliability; digits=3)) (numerical MCSE = $mcse).", text)
         @test isfile(joinpath(answer.directory, "fit.jls"))
         @test isfile(joinpath(answer.directory, "handoff.json"))
         @test occursin("Whole-fit qualification: failed", read(joinpath(answer.directory, "answer.txt"), String))

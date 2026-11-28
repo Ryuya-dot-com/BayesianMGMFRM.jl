@@ -2,6 +2,15 @@
 
 ## 0.2.0-DEV (unreleased)
 
+- Aligned scalar GMFRM threshold defaults across Julia table, `FacetData` and
+  R inputs. Rater or joint item/rater slopes default to rater thresholds;
+  item-only slopes default to item thresholds. Specify the previous step owner
+  explicitly when reproducing an analysis.
+- Assessment IDs must identify one person's rating event with one declared
+  rater and performance. A shared performance can still be scored by several raters.
+- Corrected the first-analysis reliability example using its original 4,000
+  joint draws. It reports finite-cohort reliability and its numerical MCSE.
+
 - Generalized `mfrm_spec`, `ScaleIdentifiedMGMFRM`, and the R `fit_mgmfrm`
   wrapper now support non-compensatory `:softmin` cross-loading aggregation,
   configurable `rater_slope_scope` (`:entire_linear_predictor` or

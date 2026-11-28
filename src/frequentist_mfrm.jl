@@ -110,6 +110,7 @@ function build_spec(table; person::Symbol = :person, score::Symbol = :score, fac
     alloc = AF._allocation(p, ps, af_blocks, group, supports, dim)
     columns = (; person, score, facets, performance, assessment,
         (missing_audit === nothing ? (;) : (; missing_audit = deepcopy(missing_audit)))...)
+    AF._check_assessment_owners(raw, columns, p, fblocks)
     return Spec(raw, columns, p, ps, cat, categories, supports, fblocks, steps, group, groups, alloc)
 end
 

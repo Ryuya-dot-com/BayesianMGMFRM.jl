@@ -31,7 +31,7 @@ using LinearAlgebra
 @testset "Group person coordinates with estimated item and step calibration" begin
     ids = Any[:a,"a",3,4,5,6,7,8]
     ratings = (id=repeat(ids,inner=4), item=repeat(["A","B","A","B"],8),
-               assessment=repeat(1:4,8), score=repeat([0,1,2,1,0,0,1,2],4))
+               assessment=1:32, score=repeat([0,1,2,1,0,0,1,2],4))
     roster = (id=ids,g=repeat(["ref","other"],inner=4), x=repeat([-1.,1.],4))
     opts = (;person=:id,score=:score,assessment=:assessment,facets=(item=:item,),category_levels=0:2,
         fixed_calibration=(facets=(item=Dict("A"=>-0.7),),),prior_sd=(facets=(item=.9,),step=.7))

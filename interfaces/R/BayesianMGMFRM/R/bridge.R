@@ -718,6 +718,12 @@ fit_mgmfrm <- function(data, category_levels = NULL, person = "person", item = "
     a_map <- encode_mgmfrm_id(data[[assessment_id]])
     assess_idx <- as.integer(a_map$index)
     id_dict$assessment_id <- a_map$labels
+    owner_cols <- c(assessment_id, person, unname(facets_vec[names(facets_vec) == "rater"]), response_id)
+    owners <- unique(as.data.frame(data)[unique(owner_cols)])
+    conflict <- anyDuplicated(owners[[assessment_id]])
+    if (conflict)
+      stop("Assessment ID ", sQuote(as.character(owners[[assessment_id]][conflict])),
+           " spans multiple people, raters, or performances. Supply a unique ID for each rating event.")
   }
 
   q_flat <- integer(0L)

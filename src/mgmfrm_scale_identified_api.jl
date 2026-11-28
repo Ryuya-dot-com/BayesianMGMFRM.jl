@@ -963,7 +963,8 @@ function _compile_generalized_table_spec(table; prior = nothing, intercept = not
             merge(fd_raw.columns, (; missing_audit = deepcopy(missing_audit))),
         ) : fd_raw
 
-    steps_kw = something(norm_steps_arg, prior isa _SIM_MOD.Prior ? prior.step_owner : :item)
+    default_steps = is_mgmfrm ? :item : _SIM_MOD._gmfrm_default_steps(slope_kw)
+    steps_kw = something(norm_steps_arg, prior isa _SIM_MOD.Prior ? prior.step_owner : default_steps)
     steps_kw in (:global, :item, :rater) || throw(ArgumentError(
         "`steps` in generalized `mfrm_spec` must be `:global`, `:item`, or `:rater`; got $(repr(steps_arg))"))
 
@@ -1122,7 +1123,14 @@ function _facet_data_to_generalized_target(
     elseif family === :gmfrm
         _check_gmfrm_options(options)
     end
-    default_steps = thresholds === :rating_scale ? :global : (family === :gmfrm ? :rater : :item)
+    eff_slope = something(slope, discrimination in (:item, :both) ? discrimination : :rater)
+    default_steps = if thresholds === :rating_scale
+        :global
+    elseif family === :gmfrm
+        _SIM_MOD._gmfrm_default_steps(eff_slope)
+    else
+        :item
+    end
     eff_steps = something(steps, eff_prior isa _SIM_MOD.Prior ? eff_prior.step_owner : default_steps)
     loc_default = (intercept === :zero || intercept === false) ? :zero_mean_population : :centered_items_free_mean
     loc_id = something(location_identification, loc_default)
@@ -1133,7 +1141,6 @@ function _facet_data_to_generalized_target(
     if family === :gmfrm
         eff_dims_gm = something(dimensions, 1)
         eff_dims_gm == 1 && q_matrix === nothing || throw(ArgumentError("GMFRM requires dimensions = 1 without q_matrix"))
-        eff_slope = slope !== nothing ? slope : (discrimination === :item ? :item : (discrimination === :both ? :both : :rater))
         if eff_prior isa _SIM_MOD.Prior
             return _SIM_MOD.gmfrm_model(data; prior = eff_prior, slope = eff_slope, steps = eff_steps)
         end

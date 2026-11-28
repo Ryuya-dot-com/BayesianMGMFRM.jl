@@ -12,7 +12,7 @@ using BayesianMGMFRM: fit
         t=clamp(totals[mod1(cld(i,2),12)]+shift,0,6)
         Int(mod(k+cld(i,2),6)<t)
     end
-    data=(;person,item,score,occasion=repeat(1:6,length(ids)))
+    data=(;person,item,score,occasion=collect(eachindex(person)))
     roster=(id=ids,group=groups,x=practice)
     # This comparison conditions on a fixed reference-group origin in both fits.
     pop=(;roster,person=:id,group=:group,reference=:reference,covariates=(:x,),intercept=false)

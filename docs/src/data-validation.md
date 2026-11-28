@@ -9,7 +9,14 @@
 criterion/item, from one rater, for one person. Several criterion scores for the
 same rating event occupy several rows and need explicit shared-event IDs in a
 joint model. First check IDs, score order and missing rows; add group/bias or Q
-settings only if your question needs them. Connectivity means links through
+settings only if your question needs them. An `assessment` ID identifies a single
+rating event: all rows with that ID must share the same person, declared rater,
+and declared performance. Repeat the ID across criteria scored together. If
+each rater restarts event numbering at 1, combine the local event number with
+its person and rater identifiers. A `performance` ID can be shared across the
+raters scoring that performance.
+
+Connectivity means links through
 shared observations; rank checks whether declared effects can be distinguished
 in the specified design. Neither alone guarantees precise estimates.
 

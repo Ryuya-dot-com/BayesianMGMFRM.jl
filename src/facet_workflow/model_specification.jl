@@ -454,10 +454,11 @@ function _facet_data_to_mrcml(data::FacetData;
     if data.columns.rater !== nothing
         table = merge(table, (rater = data.rater_levels[data.rater],))
     end
+    performance = nothing
     assessment = nothing
     if haskey(data.optional, :response_id)
         table = merge(table, (response_id = data.optional_levels[:response_id][data.optional[:response_id]],))
-        assessment = :response_id
+        performance = :response_id
     else
         cells = data.columns.rater === nothing ?
             Tuple{Int,Int}[(data.person[i], data.item[i]) for i in 1:data.n] :
@@ -496,6 +497,7 @@ function _facet_data_to_mrcml(data::FacetData;
         fixed_calibration = fixed_cal,
         prior,
         intercept,
+        performance,
         assessment,
         missing_audit = ma)
 end

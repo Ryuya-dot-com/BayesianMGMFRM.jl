@@ -123,6 +123,15 @@ qualify(fit_result)
 diagnostics(fit_result; kind = :residual_correlation)
 ```
 
+For scale-identified scalar GMFRM, Julia table inputs, `FacetData` and the R
+wrapper use rater-owned category thresholds with rater slopes or both slopes.
+Item slopes alone use item-owned thresholds (criterion-owned for a criterion
+facet). Set `steps` explicitly to reproduce another specification. In
+particular, earlier Julia table calls that omitted `steps` with rater slopes
+used item-owned thresholds; specify `steps = :item` to reproduce them. Earlier
+`FacetData` GMFRM calls with item-only slopes used rater thresholds; use
+`steps = :rater` to retain that model.
+
 For event-level residual correlations, declare `assessment` when distinct
 performances can be rated by the same judge. The report's `unit_binding` shows
 whether it used assessment IDs, performance IDs and raters, or a grouping

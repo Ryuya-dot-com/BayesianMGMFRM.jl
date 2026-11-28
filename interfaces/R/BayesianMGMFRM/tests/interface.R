@@ -1017,6 +1017,12 @@ if (nzchar(source_dir)) {
     list(block = "rater", levels = c("R1", "R2"), mean = 0),
     list(block = "rater", levels = c("R3", "R4"), mean = 0)
   ))
+  pooled_df <- nest_df
+  pooled_df$assessment_id <- "reused-event"
+  err <- tryCatch(fit_mgmfrm(pooled_df, 0:2, facets = nest_facets, steps = "global",
+                             method = "mmle", assessment_id = "assessment_id"),
+                  error = conditionMessage)
+  stopifnot(is.character(err), grepl("reused-event", err, fixed = TRUE))
   fit_nest_mmle <- fit_mgmfrm(
     nest_df, 0:2, facets = nest_facets, steps = "global", method = "mmle",
     fixed_calibration = fc_panel, response_id = "response_id", assessment_id = "assessment_id"

@@ -124,6 +124,16 @@ end
 
         # FacetData isometric bridges for GMFRM and MGMFRM
         fd = FacetData(tbl; person = :person, item = :item, rater = :rater, score = :score, category_levels = 0:3)
+        for (slope, owner) in ((:rater, :rater), (:both, :rater), (:item, :item))
+            as_table = mfrm_spec(tbl; category_levels = 0:3, slope, prior = :default)
+            as_data = mfrm_spec(fd; family = :gmfrm, slope, prior = :default)
+            declared = mfrm_spec(tbl; category_levels = 0:3, slope, steps = owner, prior = :default)
+            @test as_table.step_owner === as_data.step_owner === declared.step_owner === owner
+            @test as_table.step_group_of_obs == as_data.step_group_of_obs == declared.step_group_of_obs
+            @test _P22_SIM.gmfrm_model(fd; slope).step_owner === owner
+        end
+        @test mfrm_spec(fd; family=:gmfrm, discrimination=:item, prior=:default).step_owner === :item
+        @test mfrm_spec(fd; family=:gmfrm, slope=:both, thresholds=:rating_scale, prior=:default).step_owner === :global
         t_fd_gm = mfrm_spec(fd; family = :gmfrm, prior = :default, slope = :rater, steps = :global)
         @test t_fd_gm isa _P22_SIM.Target && t_fd_gm.step_owner === :global
         t_fd_mg = mfrm_spec(fd; family = :mgmfrm, dimensions = 2, q_matrix = Q2, correlation = :lkj, prior = :default)
@@ -141,6 +151,23 @@ end
         tbl = NamedTuple{keys(original)}(repeated)
         base = (; person = :person, score = :score, facets = (item = :item, rater = :rater),
             steps = :item, category_levels = 0:3, prior = :default)
+        for prior in (:none, :default), perf in ((;), (; performance=:performance))
+            for reused in (tbl.rater, tbl.performance)
+                bad = merge(tbl, (; event=reused))
+                @test_throws "assessment ID" mfrm_spec(bad; base..., prior, perf..., assessment=:event)
+            end
+        end
+        same_judge_two_performances = merge(tbl, (; event = vcat(original.assessment, original.assessment)))
+        @test_throws "assessment ID" mfrm_spec(same_judge_two_performances; base...,
+            performance=:performance, assessment=:event)
+        # Several judges may score the same response. A response is a performance,
+        # while an assessment identifies one judge's scoring of that performance.
+        fd = FacetData(tbl; person=:person, item=:item, rater=:rater, score=:score,
+            response_id=:performance, category_levels=0:3)
+        converted = mfrm_spec(fd; prior=:default)
+        @test converted.columns.performance === :response_id
+        @test converted.columns.assessment === nothing
+        @test validate_design(converted).dependence_units.n_events == length(unique(tbl.assessment))
         for (events, expected) in (((; assessment = :assessment), :assessment_id),
                 ((; performance = :performance), :performance_and_rater),
                 ((;), :person_and_other_facets))
