@@ -38,6 +38,9 @@ possible score categories and map your column names with `person`, `item`,
 
 Start R in the same directory, load `BayesianMGMFRM`, and repeat the
 `setup_mgmfrm(..., source_dir = ".")` call above to fit more models.
+If you installed the wrapper separately, `setup_mgmfrm()` selects Julia
+engine revision `1c75d962988819650e1796f3ac4141507fe3abac` in its own cache.
+
 To reopen a saved result in a fresh R session:
 
 ```r

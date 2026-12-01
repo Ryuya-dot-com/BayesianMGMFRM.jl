@@ -1,6 +1,6 @@
 using Pkg, TOML, UUIDs
 
-const release_commit = "c434e1d08bba148065a943b162c7fc3b8ce86ad1"
+const release_commit = "1c75d962988819650e1796f3ac4141507fe3abac"
 const repository = "https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl"
 const package_id = UUID("1c3fdc16-45de-4463-900f-cd2a5999ffa5")
 const tables_id = UUID("bd369af6-aec1-5ad0-b16a-f7cc5008161c")
