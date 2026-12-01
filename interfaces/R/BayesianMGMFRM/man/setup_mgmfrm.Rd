@@ -3,7 +3,7 @@
 \title{Prepare the Julia environment and connect the R session}
 \usage{
 setup_mgmfrm(project = file.path(tools::R_user_dir("BayesianMGMFRM", "cache"),
-  "julia-6dd57acd"), source_dir = NULL, julia = Sys.which("julia"))
+  "julia-2d20d58d"), source_dir = NULL, julia = Sys.which("julia"))
 }
 \arguments{
 \item{project}{Dedicated persistent directory for the Julia environment.}

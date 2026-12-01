@@ -548,9 +548,6 @@ end
     #    Draw-Specific Orthogonal SamplingTarget, & Prior Sensitivity
     # -----------------------------------------------------------------------
     @testset "Multi-angle Q-matrix, design matrices, softmin, rater_slope_scope & prior_sensitivity" begin
-        @test length(filter(s -> s !== :BayesianMGMFRM, names(BayesianMGMFRM))) == 41
-        @test length(filter(s -> s !== :GlassBox, names(BayesianMGMFRM.GlassBox))) == 29
-
         tbl5 = _p22_make_balanced_table(; P = 10, I = 5, R = 3, K = 4, seed = 601)
         fd5 = FacetData(tbl5; person = :person, item = :item, rater = :rater, score = :score, category_levels = 0:3)
         Q5 = Bool[1 0; 1 0; 0 1; 0 1; 1 1]

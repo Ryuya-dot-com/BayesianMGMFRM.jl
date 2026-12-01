@@ -13,7 +13,7 @@
 }
 
 setup_mgmfrm <- function(project = file.path(tools::R_user_dir("BayesianMGMFRM", "cache"),
-                                              "julia-6dd57acd"),
+                                              "julia-2d20d58d"),
                          source_dir = NULL, julia = Sys.which("julia")) {
   if (!nzchar(julia)) stop("Install Julia 1.10.8 or later, or supply its executable path.")
   julia <- normalizePath(julia, mustWork = TRUE)
