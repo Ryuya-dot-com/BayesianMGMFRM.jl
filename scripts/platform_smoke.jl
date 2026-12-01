@@ -8,7 +8,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         print("""
 Usage: julia --startup-file=no --project=. scripts/platform_smoke.jl
 
-Runs short package fits and save/reopen checks in temporary files.
+Checks a small rating design, a two-draw fit and environment metadata.
 -h, --help prints this message without loading inference dependencies.
 """)
         exit(0)

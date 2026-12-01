@@ -134,7 +134,7 @@ restrictions, and implementation gaps.
 
 For generalized specifications, `fit_ready` describes the design compiler.
 Use `fit_available` and `fit_entrypoint` for estimation.
-`experimental_fit_available` identifies operations requiring the specialized interface. The implementation-gap rows retain
+`experimental_fit_available` identifies operations in the Experimental tier. The implementation-gap rows retain
 the broader literature-alignment work that is outside that limited route;
 `implementation_gap_scope` identifies that stable-compiler and broader-model
 boundary explicitly.
@@ -734,6 +734,7 @@ function Base.show(io::IO, ::MIME"text/plain", spec::FacetSpec)
     support = contract.support
     if support.fit_available
         println(io, "  Fit entry: ", support.entrypoint,
+            support.implementation_status === :domain_scoped ? " (domain-scoped)" :
             support.experimental_fit_available ? " (experimental)" : "")
     else
         println(io, "  Fit entry: unavailable for this specification; inspection only")

@@ -340,19 +340,20 @@ end
 function _model_family_support_contract(spec::FacetSpec, q_validation)
     availability = _public_model_availability(spec)
     stable = availability.stability === :stable
+    domain_scoped = availability.stability === :domain_scoped
     experimental = availability.stability === :experimental
     warning_checks = q_validation === nothing ? () :
         Tuple(row.check for row in q_validation.rows
             if row.severity === :warning)
     warning_bearing = experimental && !isempty(warning_checks)
-    status = stable ? :stable_supported :
+    status = stable ? :stable_supported : domain_scoped ? :domain_scoped :
         warning_bearing ? :guarded_experimental_warning_bearing :
         experimental ? :guarded_experimental : :specified_only
     entrypoint = availability.fit_available ? availability.entrypoint : nothing
     return (;
         implementation_status = status,
         representation_available = true,
-        fit_available = stable || experimental,
+        fit_available = availability.fit_available,
         stable_fit_available = stable,
         experimental_fit_available = experimental,
         warning_bearing,

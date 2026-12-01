@@ -170,8 +170,9 @@ end
     @test between_contract.steps.owner === :item
     @test between_contract.steps.n_step_vectors == 4
     @test between_contract.latent.correlation === :identity_fixed
-    @test between_contract.support.implementation_status ===
-        :guarded_experimental
+    @test between_contract.support.implementation_status === :domain_scoped
+    @test between_contract.support.fit_available
+    @test between_contract.support.entrypoint == model_equation(between).fit_entrypoint
     @test !between_contract.support.warning_bearing
     @test isempty(between_contract.support.warning_checks)
     @test model_family_contract(getdesign(between; preview = true)) ==

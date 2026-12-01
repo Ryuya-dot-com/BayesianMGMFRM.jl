@@ -54,8 +54,8 @@ local to each testset, so the specification check needs no earlier shard state.
 
 Pull requests and pushes to main run all six Julia 1.13 shards. Feature branches
 run through their PR. A newer commit cancels the preceding run on that PR or on
-main. On pushes to main and on manual dispatch, the full suite runs on both Julia 1.13
-and 1.10.8. PRs retain the focused 1.10.8 compatibility checks. Ordinary shards
+main. The 0.2.0 release candidate PR, pushes to main and manual runs exercise all
+six shards on Julia 1.13 and 1.10.8. Other PRs run focused 1.10.8 checks. Ordinary shards
 use automatic bounds checks and disable coverage in the Pkg test process.
 Julia uses the available threads with one BLAS thread, except that
 `fitting_reports` requires a single Julia thread for the drift and
@@ -64,7 +64,7 @@ three-indicator restoration tests.
 The deterministic RSM/PCM anchor grid runs in `core`. Its scope and assertions
 are identical across all three events. For the two MRCML reporting-lifecycle
 fits only, setting `BAYESIANMGMFRM_PR_SMOKE=true` uses two chains with 25 warmup
-and 32 retained draws per chain. Local, main and manual runs default to
+and 32 retained draws per chain. Local, release candidate, main and manual runs default to
 the longer two-chain configuration (150 warmup and 200 retained per chain).
 These short fits exercise the reporting and persistence interfaces.
 
