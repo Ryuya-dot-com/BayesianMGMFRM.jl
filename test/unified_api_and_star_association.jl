@@ -268,7 +268,10 @@ end
     t3d = E.correlated(spec3d; scales, lkj_eta = 2.5)
     @test t3d isa C3D.Target
     @test contract(t3d) == E.surface_contract(t3d)
-    @test design_summary(t3d).lkj_eta == 2.5
+    summary3d = design_summary(t3d)
+    @test summary3d.lkj_eta == 2.5
+    @test summary3d.target_contract == contract(t3d)
+    @test summary3d.target_contract.status === :domain_scoped
     @test length(parameter_names(t3d; scale = :raw)) == 40
     @test length(parameter_names(t3d; scale = :model)) == 57
 

@@ -98,7 +98,7 @@ contract for a model specification, compiled design, density target, or fitted r
 """
 contract(m::_SA_MOD.StarModel) = _SA_MOD.contract()
 contract(res::_SA_MOD.StarResult) = _SA_MOD.contract()
-contract(t::_C3D_MOD.Target) = _C3D_MOD.contract(t)
+contract(t::_C3D_MOD.Target) = Models.surface_contract(t)
 contract(t::_JR_MOD.S.Target) = _JR_MOD.contract(t)
 contract(t::_OA_MOD.Target) = _OA_MOD.contract(t)
 contract(t::_RGE_MOD.Target) = _RGE_MOD.contract()

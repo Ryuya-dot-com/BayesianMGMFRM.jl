@@ -91,7 +91,7 @@ design_summary(t::_RD_MOD.M.Target; kwargs...) = _RD_MOD.design_review(t; kwargs
 
 function design_summary(t::_C3D_MOD.Target)
     base = design_summary(t.independent.base.design)
-    return merge(base, (; lkj_eta = t.eta, target_contract = _C3D_MOD.contract(t)))
+    return merge(base, (; lkj_eta = t.eta, target_contract = contract(t)))
 end
 
 function design_summary(t::_JR_MOD.S.Target)
