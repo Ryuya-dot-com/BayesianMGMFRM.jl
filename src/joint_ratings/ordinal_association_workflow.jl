@@ -9,6 +9,7 @@ const PRIOR_KEYS=(:task_sd,:rater_sd,:step_sd,:response_log_sd_mean,
 
 """
     contract()
+    contract(target)
 
 two-criterion ordinal association model. Unit coefficients;
 estimated person SDs, explicit criterion means, centered task effects and
@@ -16,6 +17,7 @@ correlated response effects. Lambda is a uniform adjacent log odds ratio,
 not a Pearson correlation or a psychological halo. No predictors, new-level
 prediction, time effects, scientific default prior or acceptance are supplied.
 Native samples require their producing source and environment; JSON is a report.
+Supplying a target also reports its design eligibility for estimating lambda.
 """
 contract()=(;status=:experimental,criteria=2,common_category_count=true,
     minimum_categories=3,distinct_threshold_groups=true,coefficients=:fixed_unit,
@@ -25,6 +27,11 @@ contract()=(;status=:experimental,criteria=2,common_category_count=true,
     predictors=false,samplers=(:advancedhmc,),scientific_acceptance=false,
     prediction=:existing_rating_event_conditional_probabilities,
     native_cache=:trusted_same_source_and_environment,json=:report_only)
+
+function contract(t::Target)
+    regime = B.validate_design(t).domain_scoped_regime
+    return merge(contract(), (; domain_scoped_regime=regime))
+end
 
 """
     model(rows; criteria, prior)
@@ -215,8 +222,8 @@ function diagnostics(t,run,m,locations)
       conditional=diagnose(locations,["conditional_location_white[$i]" for i in 1:2];space=:conditional),
       sampler=run.sampler_rows,warmup=B._warmup_diagnostic_rows(run.warmup_stats,run.controls,run.backend))
 end
-function envelope(record,operation,payload)
-    (;schema="bayesianmgmfrm.ordinal_association_report.v1",operation,api=contract(),
+function envelope(record,operation,payload; api=contract())
+    (;schema="bayesianmgmfrm.ordinal_association_report.v1",operation,api,
       model=deepcopy(record.target),target_identity=record.target_identity,
       source_sample_content_hash=record.content_hash,provenance=deepcopy(record.provenance),
       warnings=copy(record.warnings),result=payload)
@@ -251,11 +258,16 @@ function report(record;parameters=nothing,interval=.95)
     posterior=[row.parameter in m.positive ? merge(row,(;reference=missing,
         probability_positive=missing,probability_negative=missing,probability_equal=missing,
         probability_of_direction=missing,direction=:not_applicable_positive_scale)) : row for row in posterior]
+    api = contract(t)
+    # Only the lambda-only summary is covered by the scoped estimation evidence.
+    if selected == ["lambda"]
+        api = merge(api, (;status=api.domain_scoped_regime.status))
+    end
     envelope(record,:parameters,(;posterior,interval_method=:equal_tailed,
         mcse=B._posterior_mcse_rows(values,selected,run.controls.chains;
             probabilities=(lo,.5,hi),parameter_space=:model,structurally_fixed_parameters=m.fixed),
         diagnostics=diagnostics(t,run,m,record.locations),controls=run.controls,
-        parameter_names=m.names,focal_precision_qualification=:not_assessed,scientific_acceptance=false))
+        parameter_names=m.names,focal_precision_qualification=:not_assessed,scientific_acceptance=false); api)
 end
 
 """

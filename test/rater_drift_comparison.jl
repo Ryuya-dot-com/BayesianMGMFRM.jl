@@ -2,7 +2,7 @@ module RaterDriftComparisonChecks
 using Test, JSON3, SHA
 using BayesianMGMFRM
 const B=BayesianMGMFRM
-const D=B.Experimental.RaterDrift
+const D=B.Models.RaterDrift
 # Reuse the package's deterministic runner; no MCMC transition or outcome RNG.
 include("rater_drift_fitting.jl")
 const F=RaterDriftFittingChecks

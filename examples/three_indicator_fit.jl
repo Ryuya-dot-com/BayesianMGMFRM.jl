@@ -6,10 +6,10 @@ The example defaults to its historical reference prior. Pass `prior=:steps`
 or `prior=:combined` to inspect the documented alternatives; none is a
 generally recommended empirical prior.
 Choose `controls` and four distinct `chain_seeds` before calling this function.
-Then call `Experimental.ThreeIndicator.fit(plan; directory=...)` explicitly.
+Then call `Models.ThreeIndicator.fit(plan; directory=...)` explicitly.
 """
 function prepare_three_indicator_example(;controls,chain_seeds,prior=:reference)
-    T=BayesianMGMFRM.Experimental.ThreeIndicator
+    T=BayesianMGMFRM.Models.ThreeIndicator
     input=joinpath(@__DIR__,"data","three_indicator_165.json")
     checksum="af7aa24174eb601443c017543adb59b01d9109668db5c799568cc032db31e1ba"
     focal=(;panel_label="fixed complete artificial event panel",

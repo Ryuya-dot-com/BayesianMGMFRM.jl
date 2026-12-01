@@ -13,7 +13,7 @@ function _free_correlation_recovery_capture_error(f)
 end
 
 @testset "quarantined 2D free-correlation known-truth recovery wiring" begin
-    experimental = BayesianMGMFRM.Experimental
+    experimental = BayesianMGMFRM.Models
     fixture_controls = (;
         n_persons = 8,
         items_per_dimension = 2,

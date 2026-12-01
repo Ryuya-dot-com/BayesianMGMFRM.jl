@@ -61,31 +61,31 @@ const EXPERIMENTAL_DEVELOPER_DOCSTRINGS = Set((
 ))
 
 function experimental_documented_names()
-    implicit_module_bindings = Set((:Experimental, :eval, :include))
-    candidates = names(BayesianMGMFRM.Experimental;
+    implicit_module_bindings = Set((:Models, :eval, :include))
+    candidates = names(BayesianMGMFRM.Models;
         all = true, imported = false)
     return sort!(filter(candidates) do name
         name in implicit_module_bindings && return false
         text = String(name)
         startswith(text, "_") && return false
         startswith(text, "#") && return false
-        binding = Docs.Binding(BayesianMGMFRM.Experimental, name)
+        binding = Docs.Binding(BayesianMGMFRM.Models, name)
         Base.invokelatest(Docs.doc, binding) !== nothing
     end; by = String)
 end
 
 function experimental_public_docstring_names()
     documented = Set(experimental_documented_names())
-    contract = BayesianMGMFRM.Experimental.surface_contract()
+    contract = BayesianMGMFRM.Models.surface_contract()
     hasproperty(contract, :reader_facing_bindings) || error(
-        "Experimental surface contract must declare reader_facing_bindings")
+        "Models surface contract must declare reader_facing_bindings")
     declared = contract.reader_facing_bindings
     declared isa Tuple || error(
-        "Experimental reader_facing_bindings must be a tuple")
+        "Models reader_facing_bindings must be a tuple")
     all(name -> name isa Symbol, declared) || error(
-        "Experimental reader_facing_bindings must contain only symbols")
+        "Models reader_facing_bindings must contain only symbols")
     length(unique(declared)) == length(declared) || error(
-        "Experimental reader_facing_bindings contains duplicates")
+        "Models reader_facing_bindings contains duplicates")
     reader_facing = Set(declared)
     classified = union(
         reader_facing,
@@ -96,9 +96,9 @@ function experimental_public_docstring_names()
         EXPERIMENTAL_DEVELOPER_DOCSTRINGS,
     )
     isempty(overlap) || error(
-        "Experimental docstring classifications overlap: $(sort!(collect(overlap); by=String))")
+        "Models docstring classifications overlap: $(sort!(collect(overlap); by=String))")
     documented == classified || error(
-        "Experimental documented bindings must be classified exactly; " *
+        "Models documented bindings must be classified exactly; " *
         "unclassified=$(sort!(collect(setdiff(documented, classified)); by=String)) " *
         "missing=$(sort!(collect(setdiff(classified, documented)); by=String))")
     return sort!(collect(reader_facing); by = String)
@@ -115,7 +115,7 @@ function exported_docstring_outputs()
         text = sprint(show, MIME"text/plain"(), doc)
         push!(outputs, "docstring:$(String(name))" => text)
     end
-    for submod in (:Experimental, :GlassBox, :ValidationSuite, :Legacy)
+    for submod in (:Models, :GlassBox, :ValidationSuite, :Legacy)
         sub_binding = Docs.Binding(BayesianMGMFRM, submod)
         sub_doc = Base.invokelatest(Docs.doc, sub_binding)
         sub_doc === nothing || push!(outputs,
@@ -124,14 +124,14 @@ function exported_docstring_outputs()
     end
     experimental_names = experimental_public_docstring_names()
     isempty(experimental_names) &&
-        error("no public Experimental docstrings were discovered")
+        error("no public Models docstrings were discovered")
     for name in experimental_names
-        binding = Docs.Binding(BayesianMGMFRM.Experimental, name)
+        binding = Docs.Binding(BayesianMGMFRM.Models, name)
         doc = Base.invokelatest(Docs.doc, binding)
         doc === nothing && error(
-            "missing public Experimental docstring for $(String(name))")
+            "missing public Models docstring for $(String(name))")
         text = sprint(show, MIME"text/plain"(), doc)
-        push!(outputs, "docstring:Experimental.$(String(name))" => text)
+        push!(outputs, "docstring:Models.$(String(name))" => text)
     end
     return outputs
 end
@@ -148,8 +148,9 @@ function reader_facing_contract_outputs(objects)
     mfrm_diagnostics = diagnostics(objects.mfrm_fit; view = :public)
     gmfrm_diagnostics = diagnostics(objects.gmfrm_fit; view = :public)
     mgmfrm_diagnostics = diagnostics(objects.mgmfrm_fit; view = :public)
-    gmfrm_metadata.estimation_status === :experimental || error(
-        "public GMFRM fit metadata must report experimental availability")
+    gmfrm_metadata.estimation_status === :supported || error(
+        "public GMFRM fit metadata must report supported availability; got " *
+        repr(gmfrm_metadata.estimation_status))
     mgmfrm_metadata.estimation_status === :experimental || error(
         "public MGMFRM fit metadata must report experimental availability")
     for (label, surface) in (
@@ -309,9 +310,9 @@ function reader_facing_contract_outputs(objects)
         "evidence-metadata:adversarial-env" =>
             adversarial_environment_metadata,
         "experimental-surface-contract" =>
-            BayesianMGMFRM.Experimental.surface_contract(),
+            BayesianMGMFRM.Models.surface_contract(),
         "experimental-free-correlation-contract" =>
-            BayesianMGMFRM.Experimental.free_latent_correlation_2d_contract(),
+            BayesianMGMFRM.Models.free_latent_correlation_2d_contract(),
         "experimental-free-correlation-state" =>
             objects.free_correlation_state,
         "experimental-free-correlation-diagnostics" =>
@@ -482,18 +483,18 @@ function representative_objects()
         q_matrix = Bool[1 0; 0 1; 1 0; 0 1],
         dimension_labels = ["analytic", "verbal"],
     )
-    free_correlation_candidate = BayesianMGMFRM.Experimental.
+    free_correlation_candidate = BayesianMGMFRM.Models.
         free_latent_correlation_2d_candidate(free_correlation_spec)
     free_correlation_raw = initial_params(
         free_correlation_candidate;
         zrho = 0.2,
     )
-    free_correlation_state = BayesianMGMFRM.Experimental.
+    free_correlation_state = BayesianMGMFRM.Models.
         free_latent_correlation_2d_state(
             free_correlation_candidate,
             free_correlation_raw,
         )
-    free_correlation_diagnostics = BayesianMGMFRM.Experimental.
+    free_correlation_diagnostics = BayesianMGMFRM.Models.
         free_latent_correlation_2d_diagnostics(
             free_correlation_spec,
             free_correlation_raw;
@@ -544,11 +545,11 @@ function representative_objects()
         max_depth = 1,
         metric = :unit,
     )
-    gmfrm_fit = BayesianMGMFRM.Experimental.fit(
+    gmfrm_fit = BayesianMGMFRM.Models.fit(
         gmfrm_spec;
         generalized_smoke_controls...,
     )
-    mgmfrm_fit = BayesianMGMFRM.Experimental.fit(
+    mgmfrm_fit = BayesianMGMFRM.Models.fit(
         mgmfrm_spec;
         generalized_smoke_controls...,
     )

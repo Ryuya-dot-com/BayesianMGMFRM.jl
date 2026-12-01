@@ -5,7 +5,7 @@ using BayesianMGMFRM
 function fit_rater_drift(rows, directory; model_options, fit_options)
     (ispath(directory) || islink(directory)) &&
         throw(ArgumentError("choose a new output directory"))
-    drift=BayesianMGMFRM.Experimental.RaterDrift
+    drift=BayesianMGMFRM.Models.RaterDrift
     model=drift.model(rows;model_options...)
     plan=drift.prepare(model;fit_options...)
     fitted=drift.fit(plan;directory=joinpath(directory,"chains"))

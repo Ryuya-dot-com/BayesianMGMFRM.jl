@@ -301,7 +301,8 @@ function _check_generalized_sample_run(target, run::NamedTuple)
     if run.backend === :advancedhmc
         controls.gradient_backend === _gradient_backend_kind(controls.ad_backend) ||
             throw(ArgumentError("generalized Julia gradient backend mismatch"))
-        _advancedhmc_metric(controls.metric, LogDensityProblems.dimension(target))
+        _advancedhmc_metric(controls.metric, LogDensityProblems.dimension(target),
+            get(controls, :initial_inverse_mass, nothing))
     else
         controls.ad_backend === :stan_reverse_mode && controls.gradient_backend === :stan_autodiff &&
             controls.execution === :cmdstan_cli && controls.thinning == 1 &&

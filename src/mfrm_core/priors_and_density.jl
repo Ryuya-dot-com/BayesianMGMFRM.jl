@@ -391,7 +391,7 @@ _SourceFixturePrior(; person_sd::Real = 1.0,
     )
 
 """
-    BayesianMGMFRM.Experimental.GeneralizedPrior(;
+    BayesianMGMFRM.Models.GeneralizedPrior(;
         person_sd = 1.0,
         rater_sd = 1.0,
         item_sd = 1.0,
@@ -515,7 +515,7 @@ end
     GMFRMFit
 
 scalar GMFRM fit result returned only by
-`BayesianMGMFRM.Experimental.fit(spec)` (or the legacy
+`BayesianMGMFRM.Models.fit(spec)` (or the legacy
 `fit(spec; experimental = true)` spelling) for the one-dimensional rater-consistency
 configuration with `thresholds = :partial_credit`,
 `discrimination = :rater`, and no anchors or fitted DFF terms.
@@ -547,7 +547,7 @@ end
     MGMFRMFit
 
 Guarded MGMFRM fit result returned by
-`BayesianMGMFRM.Experimental.fit(spec)` (or the legacy
+`BayesianMGMFRM.Models.fit(spec)` (or the legacy
 `fit(spec; experimental = true)` spelling) for the fixed-Q confirmatory candidate with
 `dimensions >= 1`, `thresholds = :partial_credit`, the generic compatibility
 selector `discrimination = :none`, and no anchors or fitted DFF terms. The
@@ -983,10 +983,11 @@ function _gmfrm_direct_constraint_rows(design::FacetDesign, direct_params::Abstr
     ]
     if length(data.category_levels) >= 3 && !isempty(rater_step_values)
         free_steps = max(length(data.category_levels) - 2, 0)
-        for rater_index in eachindex(data.rater_levels)
+        for rater_index in 1:_gmfrm_step_groups(design.spec)
             step_sum = sum(rater_step_values[((rater_index - 1) * free_steps + 1):(rater_index * free_steps)];
                 init = _param_zero(direct_params))
-            push!(rows, (constraint = :rater_step_last_derived_sum_to_zero,
+            constraint = _gmfrm_shared_steps(design.spec) ? :global_step_last_derived_sum_to_zero : :rater_step_last_derived_sum_to_zero
+            push!(rows, (;constraint,
                 block = :rater_steps,
                 value = Float64(step_sum + (-step_sum)),
                 target = 0.0,

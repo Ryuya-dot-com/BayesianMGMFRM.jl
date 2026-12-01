@@ -2238,7 +2238,41 @@ validate_design(t::AdditiveFacets.AbstractTarget; min_category_count::Int = 10, 
 validate_design(s::Union{FrequentistMFRM.Spec,AdditiveFacets.MRCMLSpec}; min_category_count::Int = 10, min_bridge_overlap::Int = 2) =
     _cr5_unified_validate(s; min_category_count, min_bridge_overlap)
 
-validate_design(spec::FacetSpec; min_category_count::Int = 10, min_bridge_overlap::Int = 2) =
-    _cr5_validate_facet_spec(spec; min_category_count, min_bridge_overlap)
+function _explicit_mgmfrm_regime(spec::FacetSpec, dimensions::Int)
+    q = q_matrix_validation(spec; cross_loading_policy=:blocked_simple_structure).summary
+    reasons = Symbol[]
+    spec.dimensions == dimensions || push!(reasons, :dimension_count_outside_domain)
+    spec.validation.passed && q.passed || push!(reasons, :design_validation_failed)
+    iszero(q.n_cross_loading_items) || push!(reasons, :cross_loaded_items)
+    all(>=(2), q.pure_item_counts_per_dimension) || push!(reasons, :too_few_pure_items)
+    q.all_persons_full_dimension_rank || push!(reasons, :incomplete_person_dimension_coverage)
+    iszero(q.n_dimension_facet_subgraphs_disconnected) || push!(reasons, :disconnected_dimension)
+    length(spec.data.rater_levels) >= 2 || push!(reasons, :too_few_raters)
+    length(spec.data.category_levels) >= 3 || push!(reasons, :too_few_categories)
+    (;passed=isempty(reasons), status=isempty(reasons) ? :domain_scoped : :experimental,
+      reasons=Tuple(reasons))
+end
+
+function validate_design(spec::FacetSpec; min_category_count::Int=10, min_bridge_overlap::Int=2, prior=nothing)
+    design = _cr5_validate_facet_spec(spec; min_category_count, min_bridge_overlap)
+    isnothing(prior) && return design
+    spec.family === :mgmfrm && prior isa Union{GeneralizedPrior,_NormalizedMGMFRMPrior} ||
+        throw(ArgumentError("explicit prior regime checks require an independent MGMFRM and its raw or normalized prior"))
+    _check_guarded_generalized_spec(spec, "validate_design")
+    prior isa _NormalizedMGMFRMPrior && _normalized_mgmfrm_target(spec, prior)
+    merge(design, (;domain_scoped_regime=_explicit_mgmfrm_regime(spec, 2)))
+end
+
+function validate_design(spec::_CorrelatedMGMFRMSpec; prior=nothing, kwargs...)
+    isnothing(prior) || prior isa GeneralizedPrior || throw(ArgumentError("the correlated 2D fit requires GeneralizedPrior"))
+    checked = _CorrelatedMGMFRMSpec(spec.base_spec; spec.lkj_eta)
+    merge(validate_design(checked.base_spec; kwargs...),
+          (;domain_scoped_regime=_explicit_mgmfrm_regime(checked.base_spec, 2)))
+end
+
+function validate_design(t::Models.Correlated3D.Target; kwargs...)
+    spec = Models.Correlated3D.canonical(t).independent.base.design.spec
+    merge(validate_design(spec; kwargs...), (;domain_scoped_regime=_explicit_mgmfrm_regime(spec, 3)))
+end
 
 validate_design(design::FacetDesign; kwargs...) = validate_design(design.spec; kwargs...)

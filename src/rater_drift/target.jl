@@ -79,8 +79,7 @@ function coordinates(t::Target,q::AbstractVector{<:Real})
     (;theta,raw_state,free,steps,lambda,sigma,severity)
 end
 
-function logprior(t::Target,q::AbstractVector{<:Real})
-    s=coordinates(t,q)
+function logprior(t::Target,q::AbstractVector{<:Real},s=coordinates(t,q))
     lp=sum(normal,s.theta)
     # Normalized density in the K-2 source free-step coordinates, including K=2.
     lp+=t.R*(-(t.K-2)*log(2pi)/2+log(t.K-1)/2)-sum(abs2,s.steps)/2
@@ -97,25 +96,35 @@ function logprior(t::Target,q::AbstractVector{<:Real})
     lp
 end
 
+function _category_logprobs!(row, t, s, n)
+    r = t.rater[n]
+    eta = s.theta[t.person[n]] - s.severity[r,t.time[n]]
+    row[1] = zero(eltype(row))
+    for k in 2:t.K
+        row[k] = row[k-1] + 1.7 * (eta - s.steps[r,k-1])
+    end
+    m = maximum(row)
+    row .-= m + log(sum(exp(x-m) for x in row))
+    all(isfinite,row) || throw(DomainError(eta,"nonfinite category probabilities"))
+    return row
+end
+
 function category_logprobs(t::Target,q::AbstractVector{<:Real})
     s=coordinates(t,q); out=zeros(eltype(q),length(t.score),t.K)
     for n in eachindex(t.score)
-        eta=s.theta[t.person[n]]-s.severity[t.rater[n],t.time[n]]
-        for k in 2:t.K
-            out[n,k]=out[n,k-1]+1.7*(eta-s.steps[t.rater[n],k-1])
-        end
-        row=view(out,n,:); m=maximum(row)
-        row .-= m+log(sum(exp(x-m) for x in row))
+        _category_logprobs!(view(out,n,:), t, s, n)
     end
-    all(isfinite,out) || throw(DomainError(q,"nonfinite category probabilities"))
     out
 end
 
-function loglikelihood(t::Target,q::AbstractVector{<:Real})
-    probs=category_logprobs(t,q)
-    sum(probs[n,t.score[n]+1] for n in eachindex(t.score))
+function loglikelihood(t::Target,q::AbstractVector{<:Real},s=coordinates(t,q))
+    row = similar(q, t.K)
+    return sum(_category_logprobs!(row,t,s,n)[t.score[n]+1] for n in eachindex(t.score))
 end
-L.logdensity(t::Target,q::AbstractVector{<:Real})=logprior(t,q)+loglikelihood(t,q)
+function L.logdensity(t::Target,q::AbstractVector{<:Real})
+    s = coordinates(t,q)
+    return logprior(t,q,s) + loglikelihood(t,q,s)
+end
 
 # Exact elimination is for bounded preflight allocations, never inside a density call.
 function exact_rank(A)

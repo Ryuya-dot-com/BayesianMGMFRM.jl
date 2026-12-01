@@ -6,7 +6,7 @@ using BayesianMGMFRM.Legacy
 import Serialization
 
 @testset "Float64 prior and initial-value boundaries (no fitting)" begin
-    for constructor in (MFRMPrior, BayesianMGMFRM.Experimental.GeneralizedPrior,
+    for constructor in (MFRMPrior, BayesianMGMFRM.Models.GeneralizedPrior,
             BayesianMGMFRM._SourceFixturePrior), name in fieldnames(constructor)
         for value in (big"1e400", big"1e-400", Inf, NaN, 0, -1)
             @test_throws ArgumentError constructor(; name => value)
@@ -711,8 +711,8 @@ end
     for spec in specs
         println(stderr, "Checking mid-chain failures and cache preservation: ", spec.family)
         flush(stderr)
-        fit_model = spec.family === :mfrm ? fit : B.Experimental.fit
-        cache_model = spec.family === :mfrm ? cached_fit : B.Experimental.cached_fit
+        fit_model = spec.family === :mfrm ? fit : B.Models.fit
+        cache_model = spec.family === :mfrm ? cached_fit : B.Models.cached_fit
         counter = FailingRNG(MersenneTwister(31), typemax(Int), ErrorException("counter exhausted"), 0)
         complete = fit_model(spec; rng = counter, chains = 1, controls...)
         nparams = size(complete.draws, 2)

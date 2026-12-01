@@ -103,11 +103,11 @@ function _posterior_plot_coordinates(fit::Union{GMFRMFit,MGMFRMFit}, scale)
         block = block_for[name], dimension = get(dimensions, name, nothing),
         fixed = model && name in fixed_names) for (index, name) in enumerate(names)]
     if model
-        facet, block = fit isa GMFRMFit ? (:rater, :rater_steps) : (:item, :item_steps)
-        levels = _separation_reliability_levels(fit.design.spec.data, facet)
+        facet, block = fit isa GMFRMFit ? (_gmfrm_step_owner(fit.design.spec), :rater_steps) : (:item, :item_steps)
+        levels = facet === :global ? (nothing,) : _separation_reliability_levels(fit.design.spec.data, facet)
         K = length(fit.design.spec.data.category_levels)
         for (index, level) in enumerate(levels), step in (1, K)
-            name = "$(facet)_step[$facet=$level,m=$step]"
+            name = _source_step_name(facet, level, step)
             values = [Float64(_source_step_value(fit.design, draw, block, index, step))
                 for draw in eachrow(fit.direct_draws)]
             push!(rows, (; parameter = name, values, block, dimension = nothing,
@@ -115,7 +115,7 @@ function _posterior_plot_coordinates(fit::Union{GMFRMFit,MGMFRMFit}, scale)
         end
         steps = Dict(row.parameter => row for row in rows if row.block === block)
         rows = vcat([row for row in rows if row.block !== block],
-            [steps["$(facet)_step[$facet=$level,m=$step]"] for level in levels for step in 1:K])
+            [steps[_source_step_name(facet, level, step)] for level in levels for step in 1:K])
     end
     return rows
 end

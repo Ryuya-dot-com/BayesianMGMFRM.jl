@@ -9,7 +9,7 @@ function check_fixed_q_result(result)
     @test fieldnames(typeof(fit)) == (:record,)
     @test !(fit isa B._ModelComparisonFit)
     @test :MultidimensionalMFRMFit ∉ names(B)
-    @test B.Experimental.MultidimensionalMFRMFit === B.MultidimensionalMFRMFit
+    @test B.Models.MultidimensionalMFRMFit === B.MultidimensionalMFRMFit
     @test fit.record.content_hash == record.content_hash
     @test fit.record.run.draws !== run.draws
     @test fit.record.spec.dimension_labels !== record.spec.dimension_labels

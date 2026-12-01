@@ -1,6 +1,6 @@
 module RaterItemInteractionExample
 using BayesianMGMFRM
-const RI=BayesianMGMFRM.Experimental.RaterItemInteractions
+const RI=BayesianMGMFRM.Models.RaterItemInteractions
 
 """Fixed artificial teaching data and illustrative priors; no generation or fitting."""
 function inputs()

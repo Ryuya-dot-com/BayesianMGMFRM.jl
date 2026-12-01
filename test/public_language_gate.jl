@@ -204,6 +204,7 @@ end
     mktempdir() do temp_root
         write(joinpath(temp_root, "README.md"), "# Safe\n")
         write(joinpath(temp_root, "NEWS.md"), "# Safe\n")
+        write(joinpath(temp_root, "CITATION.cff"), "title: Example\n")
         write(joinpath(temp_root, "ROADMAP.md"), "# Safe\n")
         nested_example = joinpath(temp_root, "examples", "nested", "demo.jl")
         mkpath(dirname(nested_example))

@@ -72,7 +72,7 @@ encode_mgmfrm_id <- function(x) {
   if (!length(var_names)) return(setNames(character(0L), character(0L)))
   id_roles <- names(ids)
   vapply(var_names, function(nm) {
-    m_role <- regexec("^([A-Za-z0-9_]+)\\[([0-9]+)\\]$", nm)
+    m_role <- regexec("^([^][,=]+)\\[([0-9]+)\\]$", nm)
     h_role <- regmatches(nm, m_role)[[1L]]
     if (length(h_role) == 3L) {
       role <- h_role[[2L]]
@@ -96,7 +96,7 @@ encode_mgmfrm_id <- function(x) {
       if (!is.na(idx) && idx >= 1L && idx <= length(ids$group))
         return(paste0("population[group[", ids$group[[idx]], "]]"))
     }
-    m_int <- regexec("^interaction\\[([A-Za-z0-9_]+),([A-Za-z0-9_]+)\\]\\[([0-9]+),([0-9]+)\\]$", nm)
+    m_int <- regexec("^interaction\\[([^][,=]+),([^][,=]+)\\]\\[([0-9]+),([0-9]+)\\]$", nm)
     h_int <- regmatches(nm, m_int)[[1L]]
     if (length(h_int) == 5L) {
       f1 <- h_int[[2L]]; f2 <- h_int[[3L]]
@@ -105,7 +105,7 @@ encode_mgmfrm_id <- function(x) {
       l2 <- if (f2 %in% id_roles && !is.na(i2) && i2 >= 1L && i2 <= length(ids[[f2]])) ids[[f2]][[i2]] else h_int[[5L]]
       return(paste0("interaction[", f1, ",", f2, "][", l1, ",", l2, "]"))
     }
-    m_foc <- regexec("^focal_dff\\[([A-Za-z0-9_]+)=([0-9]+),([A-Za-z0-9_]+)=([0-9]+)\\]$", nm)
+    m_foc <- regexec("^focal_dff\\[([^][,=]+)=([0-9]+),([^][,=]+)=([0-9]+)\\]$", nm)
     h_foc <- regmatches(nm, m_foc)[[1L]]
     if (length(h_foc) == 5L) {
       f1 <- h_foc[[2L]]; f2 <- h_foc[[4L]]
@@ -329,10 +329,30 @@ fit_mgmfrm <- function(data, category_levels = NULL, person = "person", item = "
                        rater_slope_scope = c("entire_linear_predictor", "ability_only"),
                        aggregation = c("additive", "softmin"),
                        softmin_kappa = NULL,
-                       cross_loading_average = NULL) {
+                       cross_loading_average = NULL, interaction_sd = NULL) {
   identification <- match.arg(identification)
   method <- match.arg(method)
   model <- match.arg(model)
+  facet_pairs <- list()
+  if (inherits(facets, "formula")) {
+    if (model != "mfrm" || identification != "isometric")
+      stop("Facet formulas require the isometric one-dimensional MFRM.")
+    design <- .facet_formula(facets, group)
+    facets <- design$facets
+    facet_pairs <- design$pairs
+    if (!is.null(design$dff)) {
+      if (!is.null(dff) && !identical(dff, design$dff))
+        stop("dff conflicts with the facet-by-group term in the formula.")
+      dff <- design$dff
+    }
+  }
+  if (length(facet_pairs) && method == "nuts") {
+    if (!is.numeric(interaction_sd) || length(interaction_sd) != 1L ||
+        !is.finite(interaction_sd) || interaction_sd <= 0)
+      stop("Supply a finite positive interaction_sd for Bayesian facet-by-facet interactions.")
+  } else if (!is.null(interaction_sd)) {
+    stop("interaction_sd applies only to Bayesian facet-by-facet interactions.")
+  }
   if (identical(model, "gtheory")) {
     if (!is.null(category_levels) || !is.null(group) || !is.null(Q) || !is.null(dff) ||
         !is.null(fixed_calibration) || !is.null(random_effects) || !is.null(slope) ||
@@ -376,10 +396,12 @@ fit_mgmfrm <- function(data, category_levels = NULL, person = "person", item = "
       stop("slope applies only to model = 'gmfrm' or model = 'mgmfrm'.")
   }
   if (!is.null(logit_scale)) {
-    if (!is.numeric(logit_scale) || length(logit_scale) != 1L || is.na(logit_scale) || !(as.double(logit_scale) %in% c(1.0, 1.7)))
-      stop("logit_scale must be NULL, 1.0, or 1.7.")
-    if (identical(model, "mfrm") || (identical(model, "gmfrm") && is.null(slope)))
-      stop("logit_scale applies only to scale-identified GMFRM (with explicit slope) or model = 'mgmfrm'.")
+    if (!is.numeric(logit_scale) || length(logit_scale) != 1L || !is.finite(logit_scale) || logit_scale <= 0)
+      stop("logit_scale must be a finite positive number.")
+    if (!(identical(model, "gmfrm") && is.null(slope)) && !(logit_scale %in% c(1.0, 1.7)))
+      stop("The scale-identified model supports logit_scale = 1.0 or 1.7.")
+    if (!model %in% c("gmfrm", "mgmfrm"))
+      stop("logit_scale applies only to model = 'gmfrm' or 'mgmfrm'.")
   }
   if (identical(rater_slope_scope, "ability_only")) {
     if (identical(model, "mfrm") || (identical(model, "gmfrm") && (is.null(slope) || identical(slope, "item"))) ||
@@ -551,8 +573,8 @@ fit_mgmfrm <- function(data, category_levels = NULL, person = "person", item = "
   }
 
   gen_item_role <- if ("criterion" %in% names(facets_vec) && !("item" %in% names(facets_vec))) "criterion" else "item"
-  if (identical(model, "gmfrm") && is.null(slope) && !identical(eff_steps, "rater"))
-    stop("model = 'gmfrm' without explicit slope supports only rater-owned partial-credit thresholds (steps = 'rater'); pass slope = 'rater', 'item', or 'both' for scale-identified GMFRM with steps = 'global', 'item', or 'rater'.")
+  if (identical(model, "gmfrm") && is.null(slope) && !(eff_steps %in% c("global", "rater")))
+    stop("model = 'gmfrm' without explicit slope supports steps = 'global' or 'rater'.")
   if (identical(model, "gmfrm") && !is.null(slope) && !(eff_steps %in% c("global", gen_item_role, "rater")))
     stop("model = 'gmfrm' with slope supports steps = 'global', '", gen_item_role, "', or 'rater'; requested steps = '", eff_steps, "' is not supported.")
   if (identical(model, "gmfrm") && !identical(identification, "isometric"))
@@ -858,7 +880,9 @@ fit_mgmfrm <- function(data, category_levels = NULL, person = "person", item = "
       aggregation,
       if (is.null(softmin_kappa)) 0.0 else as.double(softmin_kappa),
       as.integer(cl_avg_wire),
-      q_dim_labels
+      q_dim_labels,
+      as.character(unlist(facet_pairs, use.names = FALSE)),
+      if (is.null(interaction_sd)) 0.0 else as.double(interaction_sd)
     )
   })
 
@@ -1877,7 +1901,7 @@ contrast_mgmfrm <- function(object, facet = "rater", a = NULL, b = NULL,
     return(lapply(raw$ids, function(x) as.character(unlist(x, use.names = FALSE))))
   }
   out <- list()
-  m <- regexec("^([A-Za-z0-9_]+)\\[([^\\]]+)\\]$", all_names, perl = TRUE)
+  m <- regexec("^([^][,=]+)\\[([^\\]]+)\\]$", all_names, perl = TRUE)
   reg <- regmatches(all_names, m)
   for (tok in reg) {
     if (length(tok) == 3L) {

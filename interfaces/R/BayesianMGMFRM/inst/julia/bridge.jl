@@ -347,9 +347,19 @@ function _parse_fixed_calibration_json(fc_json::AbstractString)
     return (fc_nt, receipt)
 end
 
+# The R bridge passes pairs of role names. Julia builds the sparse category design.
+function _facet_interaction_terms(names, method, prior_sd)
+    iseven(length(names)) || throw(ArgumentError("Expected pairs of facet names"))
+    return Tuple(map(1:2:length(names)) do i
+        pair = (Symbol(names[i]), Symbol(names[i+1]))
+        method == "nuts" ? (pair => Float64(prior_sd)) : pair
+    end)
+end
+
 function _build_roster_and_dff(p_vec::Vector{Int}, group_col, method::String,
                                group_equal_sd::Bool, group_sd_prior::String,
-                               dff_facet::String, dff_mode::String, dff_focal_idx::Vector{Int})
+                               dff_facet::String, dff_mode::String, dff_focal_idx::Vector{Int},
+                               facet_terms=())
     g_obs = Int.(group_col)
     P = maximum(p_vec)
     p_group = zeros(Int, P)
@@ -390,26 +400,24 @@ function _build_roster_and_dff(p_vec::Vector{Int}, group_col, method::String,
             (group_equal_sd ? (; equal_sd = true) : (;))...,
         )
     end
-    int_kw = if isempty(dff_facet)
-        (;)
+    terms = if isempty(dff_facet)
+        facet_terms
     else
         f_sym = Symbol(dff_facet)
         dff_pr = D.truncated(D.LocationScale(0.0, 0.5, D.TDist(4.0)), 0.0, Inf)
         if dff_mode == "doubly_centered"
-            method == "nuts" ?
-                (; interactions = ((f_sym, :group) => dff_pr,)) :
-                (; interactions = ((f_sym, :group),))
+            pair = (f_sym, :group)
+            (facet_terms..., method == "nuts" ? (pair => dff_pr) : pair)
         elseif dff_mode == "split_rater"
             !isempty(dff_focal_idx) || throw(ArgumentError("dff_focal is required when dff_mode = \"split_rater\""))
             foc_arg = length(dff_focal_idx) == 1 ? dff_focal_idx[1] : dff_focal_idx
-            method == "nuts" ?
-                (; interactions = ((; pair = (f_sym, :group), focal = foc_arg, prior = D.Normal(0.0, 1.0)),)) :
-                (; interactions = ((; pair = (f_sym, :group), focal = foc_arg),))
+            term = (; pair = (f_sym, :group), focal = foc_arg)
+            (facet_terms..., method == "nuts" ? merge(term, (; prior=D.Normal(0.0, 1.0))) : term)
         else
             throw(ArgumentError("Unsupported dff_mode: $dff_mode"))
         end
     end
-    return pop, int_kw
+    return pop, isempty(terms) ? (;) : (; interactions=terms)
 end
 
 function _resolve_ability_sd_prior(ability_sd_prior::String)
@@ -476,7 +484,7 @@ function fit_model(person, facet_names_in, facet_cols_flat, score, levels, group
                    aggregation_in = "additive",
                    softmin_kappa_in = 0.0,
                    cross_loading_avg_in = -1,
-                   q_dim_labels_in = String[])
+                   q_dim_labels_in = String[], facet_pairs_in = String[], interaction_sd_in = 0.0)
     model = String(model_in)
     method = String(method_in)
     steps = String(steps_in)
@@ -495,6 +503,8 @@ function fit_model(person, facet_names_in, facet_cols_flat, score, levels, group
 
     fc_nt, fc_receipt = _parse_fixed_calibration_json(fixed_cal_json)
     facet_names = facet_names_in isa AbstractString ? [String(facet_names_in)] : collect(String, facet_names_in)
+    facet_terms = _facet_interaction_terms(facet_pairs_in, method, interaction_sd_in)
+    facet_kw = isempty(facet_terms) ? (;) : (; interactions=facet_terms)
     random_effects = random_effects_in isa AbstractString ? [String(random_effects_in)] : collect(String, random_effects_in)
     shared = !isempty(random_effects)
     if shared
@@ -572,7 +582,7 @@ function fit_model(person, facet_names_in, facet_cols_flat, score, levels, group
                 spec = if has_group
                     pop, int_kw = _build_roster_and_dff(
                         p_vec, grp_vec, "nuts", group_equal_sd, group_sd_prior,
-                        dff_facet, dff_mode, dff_focal_idx,
+                        dff_facet, dff_mode, dff_focal_idx, facet_terms,
                     )
                     facets_sd = (; (Symbol(fn) => 1.0 for fn in facet_names)...)
                     mfrm_spec(table; person=:person, score=:score, facets=facets_nt,
@@ -583,11 +593,11 @@ function fit_model(person, facet_names_in, facet_cols_flat, score, levels, group
                     mfrm_spec(table; person=:person, score=:score, facets=facets_nt,
                         steps=Symbol(steps), category_levels=cat_spec,
                         prior_sd=(;person=_resolve_ability_sd_prior(String(ability_sd_prior_in)),facets=fs,step=1.0),
-                        intercept=BayesianMGMFRM.Distributions.Normal(0,2.5), random_kw..., ev_kw...)
+                        intercept=BayesianMGMFRM.Distributions.Normal(0,2.5), facet_kw..., random_kw..., ev_kw...)
                 else
                     mfrm_spec(table; person=:person, score=:score, facets=facets_nt,
                         steps=Symbol(steps), category_levels=cat_spec,
-                        prior=:default, random_kw..., ev_kw...)
+                        prior=:default, facet_kw..., random_kw..., ev_kw...)
                 end
                 val = BayesianMGMFRM.validate_design(spec)
                 eff_steps = String(spec.owner)
@@ -683,14 +693,14 @@ function fit_model(person, facet_names_in, facet_cols_flat, score, levels, group
             spec = if has_group
                 pop_f, int_kw_f = _build_roster_and_dff(
                     p_vec, grp_vec, method, group_equal_sd, group_sd_prior,
-                    dff_facet, dff_mode, dff_focal_idx,
+                    dff_facet, dff_mode, dff_focal_idx, facet_terms,
                 )
                 mfrm_spec(table; person=:person, score=:score, facets=facets_nt,
                     steps=Symbol(steps), category_levels=cat_spec,
                     population=pop_f, prior=:none, int_kw_f..., ev_kw...)
             else
                 mfrm_spec(table; person=:person, score=:score, facets=facets_nt,
-                    steps=Symbol(steps), category_levels=cat_spec, prior=:none, ev_kw...)
+                    steps=Symbol(steps), category_levels=cat_spec, prior=:none, facet_kw..., ev_kw...)
             end
             val = BayesianMGMFRM.validate_design(spec)
             eff_steps = String(spec.owner)
@@ -728,16 +738,18 @@ function fit_model(person, facet_names_in, facet_cols_flat, score, levels, group
                 throw(ArgumentError("model=\"gmfrm\" without explicit `slope` requires facets (item, rater) without group"))
             data = FacetData((; person=p_vec, item=facet_cols[1], rater=facet_cols[2], score=s_vec);
                 person=:person, item=:item, rater=:rater, score=:score, category_levels=lvl_vec)
-            steps == "rater" ||
-                throw(ArgumentError("model=\"gmfrm\" without explicit `slope` supports only rater-owned partial-credit thresholds (steps = \"rater\"); pass slope = \"rater\", \"item\", or \"both\" for scale-identified GMFRM with steps = \"global\", \"item\", or \"rater\"."))
-            spec = mfrm_spec(data; family=:gmfrm, discrimination=:rater, thresholds=:partial_credit)
+            steps in ("rater", "global") || throw(ArgumentError("Scalar GMFRM steps must be rater or global"))
+            thresholds = steps == "global" ? :rating_scale : :partial_credit
+            # Preserve the unit-scale call for earlier engines.
+            scale_option = logit_scale_in in (0, 1) ? (;) : (;source_logit_scale=Float64(logit_scale_in))
+            spec = mfrm_spec(data; family=:gmfrm, discrimination=:rater, thresholds, scale_option...)
             val = BayesianMGMFRM.validate_design(spec)
             eff_m = val.effective_model
-            eff_m.threshold_owner === :rater ||
+            String(eff_m.threshold_owner) == steps ||
                 throw(ArgumentError("Compiled GMFRM threshold owner $(eff_m.threshold_owner) does not match requested steps = $(repr(steps))."))
             eff_steps = String(eff_m.threshold_owner)
             eff_id = String(eff_m.identification)
-            fit = BayesianMGMFRM.Experimental.fit(spec; chains=Int(chains), warmup=Int(warmup),
+            fit = BayesianMGMFRM.Models.fit(spec; chains=Int(chains), warmup=Int(warmup),
                 ndraws=Int(ndraws), seed=Int(seed), chain_execution=:auto, progress=false)
             sampler = (;
                 retained = BayesianMGMFRM.sampler_diagnostics(fit; phase=:retained),

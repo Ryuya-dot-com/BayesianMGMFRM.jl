@@ -1,7 +1,7 @@
 module Correlated3DPublicChecks
 using BayesianMGMFRM, Test, LinearAlgebra, ForwardDiff
 import LogDensityProblems as L
-const C=BayesianMGMFRM.Experimental.Correlated3D
+const C=BayesianMGMFRM.Models.Correlated3D
 const S=(person_sd=1.,rater_sd=.5,item_sd=.7,log_discrimination_sd=.3,log_consistency_sd=.4,step_sd=.6)
 function fixture(;D=3,K=4,mixed=false,incomplete=false)
     cells=[(p,i,r) for p in 1:3 for i in 1:6 for r in 1:3 if !(incomplete && p==1 && i>4)]

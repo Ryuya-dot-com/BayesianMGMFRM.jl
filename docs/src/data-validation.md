@@ -2,8 +2,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 **Start with the scalar case:** one row records one observed score on one
 criterion/item, from one rater, for one person. Several criterion scores for the
@@ -172,6 +171,37 @@ error was found, not that your sample size, dimensional structure or precision
 is adequate. Adding a year, group or task column to a CSV does not automatically
 estimate that effect. Use an explicitly supported model and role mapping;
 shared performances need [response and criterion identities](joint-ratings.md).
+
+### Match judge, task and rubric columns to model roles
+
+In `FacetData`, the keyword gives the role in the model and the symbol names
+your column. For example, `rater=:Judge` reads the column named `Judge`.
+Choose the other roles by asking what received one score.
+
+| Question | Column mapping | What must be shared across ratings? |
+| --- | --- | --- |
+| Does the gap between two judges differ by candidate group? | `person=:candidate`, `rater=:Judge`, `item=:Question`, `group=:track` | Each candidate belongs to one track. The judges and questions must link the groups as required by the [group-effects design](rater-group-effects.md). A judge's experience group answers a different question. |
+| Is a judge especially severe on a particular task? | `person=:candidate`, `rater=:Judge`, `item=:Task` | Each task receives its own mark. All judge–task cells must be observed and candidates must connect the cells for the [fitted interaction](interpreting-results.md#Jointly-fitted-rater-by-item-effects-(experimental)). If questions are scored within tasks, identify the individual questions. A single item role cannot estimate both levels separately. |
+| Does a judge use one category-step profile across criteria? | `person=:performance_id`, `rater=:judge_id`, `item=:rubric_dimension` | Rhythm and phrasing, for example, must receive separate marks on the same performance using a common category scale. A rubric version identifies the scoring instructions. A single overall mark per performance and judge does not supply the criterion scores needed for [criterion collapse](criterion-collapse.md). |
+
+For the last row, a table with marks on a 0–2 scale can be read directly:
+
+```julia
+data = FacetData(scores; person=:performance_id, rater=:judge_id,
+    item=:rubric_dimension, score=:mark, category_levels=0:2)
+```
+
+If a column called `Rubric` contains “rhythm” and “phrasing”, use
+`item=:Rubric` here. If it contains “2024 edition” and “2025 edition”,
+identify the scored dimension in a separate column.
+
+Keep `data.columns` with the analysis. It records the source column mapping.
+These three model constructors keep the original level IDs (such as a judge's
+ID or “rhythm”) and rebuild their target tables with standard role names.
+The saved target alone therefore cannot tell a reader whether `item` was
+originally `Task`, `Question` or `rubric_dimension`. When tasks and criteria
+are distinct facets of an additive model, both can be named explicitly in the
+[named-facet specification](additive-facets.md).
 
 ### Continue with a scalar specification
 
@@ -534,7 +564,7 @@ inspect the source-aligned generalized blocks without enabling fitting. GMFRM
 previews expose item-discrimination, rater-consistency, and rater-step blocks.
 MGMFRM previews expose person-by-dimension, item-dimension-discrimination,
 rater-consistency, and item-step blocks. The separate guarded generalized fit
-paths use `BayesianMGMFRM.Experimental.fit(spec)` and are limited to the
+paths use `BayesianMGMFRM.Models.fit(spec)` and are limited to the
 one-dimensional rater-consistency GMFRM candidate and the fixed-Q
 confirmatory MGMFRM candidate with `dimensions >= 1` and an explicit Q.
 The one-column restriction retains the MGMFRM equation and item-owned steps;
@@ -613,7 +643,7 @@ model_manifest(design; view = :public)
 The ordinary model-fitting API supports the minimal MFRM/RSM/PCM
 configuration; guarded
 generalized fits are opt-in through
-`BayesianMGMFRM.Experimental.fit(spec)`
+`BayesianMGMFRM.Models.fit(spec)`
 for the narrow scalar GMFRM and fixed-Q confirmatory MGMFRM candidates described
 above.
 
@@ -682,7 +712,7 @@ model or establish identification, adequate linking or suitable priors.
 
 ```julia
 using BayesianMGMFRM
-T = BayesianMGMFRM.Experimental.ThreeIndicator
+T = BayesianMGMFRM.Models.ThreeIndicator
 path = joinpath(pkgdir(BayesianMGMFRM), "examples", "data",
                 "three_indicator_165.json")
 answer = T.inspect_input(path;

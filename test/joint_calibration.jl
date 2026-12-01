@@ -62,6 +62,9 @@ using Distributions: Normal
     @test isempty(b.operator.fixed_model_names)
     # Compare in the posterior draw, retaining the receiving mean/person dependence.
     bf = fit(b; chains=2, warmup=24, ndraws=24, seed=2827)
+    posterior_map = [(parameter="recording[\"a\"]",block=:recording,level="a")]
+    @test contract(b).operation_tiers.gaussian_calibration_transfer === :supported
+    @test_throws ArgumentError anchor_linking_summary(bf;coordinates=posterior_map)
     people = ["person[2]","person[1]"]
     sel = BayesianMGMFRM.AdditiveFacets.selected(b,bf.record.run;parameters=vcat(people,"population_mean"))
     linked = BayesianMGMFRM.posterior_classification(bf;location=:linked,cutoff=0.,parameters=people)
@@ -118,4 +121,37 @@ using Distributions: Normal
         @test all(i->collect(saved.covariance[i])==s.calibration.covariance[i,:],1:3)
         @test [r.kind for r in saved.coordinate_level_labels]==["string","string","symbol"]
     end
+end
+
+@testset "Posterior anchors from independent model-scale coordinates" begin
+    dir = joinpath(pkgdir(BayesianMGMFRM),"examples","data")
+    rows(file) = split.(readlines(joinpath(dir,file))[2:end], ',')
+    roster = rows("linked-roster.csv")
+    ids = Set(r[1] for r in roster if r[2]=="reference")
+    ratings = rows("linked-ratings.csv")
+    table(rs) = (id=String.(first.(rs)),item=String.(getindex.(rs,2)),score=parse.(Int,last.(rs)))
+    source = table(filter(r->r[1] in ids,ratings))
+    receiving = table(filter(r->!(r[1] in ids),ratings))
+    opts = (person=:id,score=:score,facets=(item=:item,),category_levels=0:3)
+    t = mfrm_spec(source;opts...,prior=:default)
+    f = fit(t;method=:nuts,chains=4,warmup=600,ndraws=1600,seed=7632,target_accept=.93)
+    mapping = [(parameter="item[\"I1\"]",block=:item,level="I1"),
+               (parameter="steps[:global,1]",block=:steps,owner=:global,level=:global,upper_category=1)]
+    transfer = anchor_linking_summary(f;coordinates=mapping)
+    # Independently reconstruct the two physical coordinates from each retained state.
+    ix = [only(findall(==(row.parameter),t.operator.model_names)) for row in mapping]
+    x = reduce(hcat,[coordinates(t,q).structural_model[ix] for q in eachrow(f.record.run.draws)])
+    center = sum(x;dims=2)/size(x,2)
+    @test getproperty.(transfer.coordinates,:estimate) ≈ vec(center)
+    @test transfer.covariance ≈ (x .- center)*(x .- center)'/(size(x,2)-1)
+    @test transfer.source == (kind=:gaussian_posterior,fit_hash=f.record.content_hash,
+        parameters=getproperty.(mapping,:parameter),n_draws=size(x,2))
+    @test_throws ArgumentError anchor_linking_summary(f;coordinates=repeat(mapping,2))
+    @test_throws ArgumentError anchor_linking_summary(f;coordinates=[(parameter="population_mean",block=:item,level="I1")])
+    @test_throws ArgumentError anchor_linking_summary(f;coordinates=[merge(mapping[1],(parameter=mapping[2].parameter,))])
+    @test_throws ArgumentError mfrm_spec(receiving;opts...,calibration=transfer,prior=:none)
+    @test_throws ArgumentError mfrm_spec(receiving;opts...,calibration=merge(transfer,(source=(kind=:other,),)),prior=:default)
+    s = mfrm_spec(receiving;opts...,calibration=transfer,prior_sd=(person=1.,facets=(item=1.,),step=.75),
+        intercept=Normal())
+    @test design_summary(s).calibration == transfer && validate_design(s).identified
 end

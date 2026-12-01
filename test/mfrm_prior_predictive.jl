@@ -9,12 +9,12 @@ const B = BayesianMGMFRM
 @testset "fixed-coefficient prior simulation (no MCMC)" begin
     for categories in (2, 4), correlated in (false, true)
         spec = specification(categories)
-        model = correlated ? B.Experimental.correlated(spec; lkj_eta = 3) : spec
+        model = correlated ? B.Models.correlated(spec; lkj_eta = 3) : spec
         target = B._fixed_q_prior_target(model, PRIOR)
         base = correlated ? target.base : target
-        check = B.Experimental.prior_predictive_check(model; prior = PRIOR, ndraws = 37, rng = MersenneTwister(83))
-        @test isequal(check, B.Experimental.prior_predictive_check(model; prior = PRIOR, ndraws = 37, rng = MersenneTwister(83)))
-        @test check.replicated_scores == B.Experimental.prior_predict(model; prior = PRIOR, ndraws = 37, rng = MersenneTwister(83))
+        check = B.Models.prior_predictive_check(model; prior = PRIOR, ndraws = 37, rng = MersenneTwister(83))
+        @test isequal(check, B.Models.prior_predictive_check(model; prior = PRIOR, ndraws = 37, rng = MersenneTwister(83)))
+        @test check.replicated_scores == B.Models.prior_predict(model; prior = PRIOR, ndraws = 37, rng = MersenneTwister(83))
         @test all(in(spec.data.category_levels), check.replicated_scores)
         @test size(check.replicated_scores) == (37, spec.data.n)
         @test check.parameter_names == target.blueprint.parameter_names
@@ -22,11 +22,11 @@ const B = BayesianMGMFRM
         @test check.q_matrix == spec.q_matrix && check.dimension_labels == spec.dimension_labels
         @test all(isfinite, check.parameter_draws)
         @test !isempty(predictive_check_summary(check; include_grouped = true))
-        contract = B.Experimental.surface_contract(correlated ? model : :mfrm)
+        contract = B.Models.surface_contract(correlated ? model : :mfrm)
         @test contract.prior.prior_predict_available && contract.prior.prior_predictive_check_available
         # Seeded local RNGs and later plotting leave the global RNG and check unchanged.
         Random.seed!(921); expected = rand(); Random.seed!(921)
-        B.Experimental.prior_predict(model; prior = PRIOR, ndraws = 2, rng = MersenneTwister(83))
+        B.Models.prior_predict(model; prior = PRIOR, ndraws = 2, rng = MersenneTwister(83))
         @test rand() == expected
         snapshot = deepcopy(check)
         for (row, summary) in zip(check.model_coordinates, check.parameter_summary)
@@ -81,14 +81,14 @@ const B = BayesianMGMFRM
             score = :score, category_levels = source.category_levels)
         changed = mfrm_spec(changed_data; dimensions = 2, q_matrix = spec.q_matrix,
             dimension_labels = spec.dimension_labels)
-        changed_model = correlated ? B.Experimental.correlated(changed; lkj_eta = 3) : changed
-        updated = B.Experimental.prior_predictive_check(changed_model; prior = PRIOR, ndraws = 37, rng = MersenneTwister(83))
+        changed_model = correlated ? B.Models.correlated(changed; lkj_eta = 3) : changed
+        updated = B.Models.prior_predictive_check(changed_model; prior = PRIOR, ndraws = 37, rng = MersenneTwister(83))
         @test updated.parameter_draws == check.parameter_draws
         @test updated.replicated_scores == check.replicated_scores
         for options in ((; ndraws = 0), (; min_category_probability = -1), (; experimental = true))
-            @test_throws ArgumentError B.Experimental.prior_predictive_check(model; options...)
+            @test_throws ArgumentError B.Models.prior_predictive_check(model; options...)
         end
-        @test_throws ArgumentError B.Experimental.prior_predict(model; ndraws = 0)
+        @test_throws ArgumentError B.Models.prior_predict(model; ndraws = 0)
         @test_throws ArgumentError B._fixed_q_prior_plot_data(check; dimension = "absent")
         @test_throws ArgumentError B._fixed_q_prior_plot_data(check; scale = :raw)
         @test_throws ArgumentError B._prior_predictive_plot_data(check; interval = 1)
@@ -101,7 +101,7 @@ end
 
 @testset "joint prior measure, fixed scales and LKJ shape" begin
     for eta in (1, 2, 5, 10_000)
-        target = B._fixed_q_prior_target(B.Experimental.correlated(specification(); lkj_eta = eta), PRIOR)
+        target = B._fixed_q_prior_target(B.Models.correlated(specification(); lkj_eta = eta), PRIOR)
         draws = B._fixed_q_prior_draws(target, 20_000, MersenneTwister(172 + eta))
         rho = tanh.(draws[:, end])
         @test all(-1 .< rho .< 1)
@@ -138,8 +138,8 @@ end
     end
     @test_throws ArgumentError B._prior_predictive_plot_data((;))
     @test_throws ArgumentError B._fixed_q_prior_plot_data((;))
-    changed = B.Experimental.correlated(specification()); changed.base_spec.q_matrix[1,2] = true
-    @test_throws ArgumentError B.Experimental.prior_predict(changed; ndraws = 1)
+    changed = B.Models.correlated(specification()); changed.base_spec.q_matrix[1,2] = true
+    @test_throws ArgumentError B.Models.prior_predict(changed; ndraws = 1)
 end
 
 @testset "shared prior predictive figures for existing model families" begin
@@ -149,7 +149,7 @@ end
             family === :gmfrm ? mfrm_spec(data; family, thresholds = :partial_credit, discrimination = :rater) :
             mfrm_spec(data; family, dimensions = 2, q_matrix = Bool[1 0; 1 0; 0 1; 0 1])
         check = family === :mfrm ? prior_predictive_check(spec; ndraws = 12, rng = MersenneTwister(19)) :
-            B.Experimental.prior_predictive_check(spec; ndraws = 12, rng = MersenneTwister(19))
+            B.Models.prior_predictive_check(spec; ndraws = 12, rng = MersenneTwister(19))
         plotdata = B._prior_predictive_plot_data(check)
         @test length(plotdata.rows) == length(data.category_levels)
         @test plotdata.n_replicates == 12

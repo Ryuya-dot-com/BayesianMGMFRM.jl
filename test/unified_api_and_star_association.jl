@@ -104,7 +104,7 @@ function _star_mixed_support_fixture()
 end
 
 @testset "Namespace governance, GlassBox, ValidationSuite, Legacy, and root contract" begin
-    @test :Experimental ∉ names(B)
+    @test :Models ∉ names(B)
     @test :GlassBox ∉ names(B)
     @test :ValidationSuite ∉ names(B)
     @test :Legacy ∉ names(B)

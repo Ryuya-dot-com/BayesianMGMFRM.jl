@@ -1,7 +1,7 @@
 module RaterItemInteractionChecks
 using Test, LinearAlgebra, BayesianMGMFRM
 using BayesianMGMFRM: ForwardDiff, LogDensityProblems, JSON3
-const RI=BayesianMGMFRM.Experimental.RaterItemInteractions
+const RI=BayesianMGMFRM.Models.RaterItemInteractions
 const L=LogDensityProblems
 include(joinpath(@__DIR__,"..","examples","rater_item_interactions.jl"))
 
@@ -9,7 +9,7 @@ include(joinpath(@__DIR__,"..","examples","rater_item_interactions.jl"))
     t=RaterItemInteractionExample.inputs();q=RI.initial(t)
     @test RI.contract().scientific_acceptance===false
     @test RI.target_identity(t)==BayesianMGMFRM._cache_hash(RI._target_record(t))
-    @test BayesianMGMFRM.Experimental.surface_contract().candidate_surfaces.rater_item_interactions==RI.contract()
+    @test BayesianMGMFRM.Models.surface_contract().candidate_surfaces.rater_item_interactions==RI.contract()
     @test L.dimension(t)==32
     @test RI.design(t).location_rank==RI.design(t).location_columns==23
     @test sum(RI.design(t).counts)==72

@@ -222,7 +222,7 @@ function _experimental_generalized_prior_predict(
         rng::AbstractRNG = Random.default_rng())
     bundle = _guarded_generalized_prior_draw_bundle(
         spec,
-        "Experimental.prior_predict";
+        "Models.prior_predict";
         prior,
         ndraws,
         rng,
@@ -230,7 +230,7 @@ function _experimental_generalized_prior_predict(
     return _guarded_generalized_replicate_scores(
         bundle,
         rng,
-        "Experimental.prior_predict",
+        "Models.prior_predict",
     )
 end
 
@@ -951,7 +951,7 @@ function _experimental_generalized_prior_predictive_check(
         wide_facet_range_fraction::Real = 0.8)
     bundle = _guarded_generalized_prior_draw_bundle(
         spec,
-        "Experimental.prior_predictive_check";
+        "Models.prior_predictive_check";
         prior,
         ndraws,
         rng,
@@ -975,7 +975,7 @@ function _generalized_prior_check_from_bundle(bundle; prior_record, rng::Abstrac
     replicated = _guarded_generalized_replicate_scores(
         bundle,
         rng,
-        "Experimental.prior_predictive_check",
+        "Models.prior_predictive_check",
     )
     data = bundle.design.spec.data
     observed = _predictive_summary(data, data.score)
@@ -1344,8 +1344,8 @@ function _design_recovery_metadata(design::FacetDesign, parameter_space::Symbol)
             density_space = parameter_space === :direct ? :constrained_direct : :raw_unconstrained,
             scope = :scalar_gmfrm_fit_ready_candidate,
             fit_ready = false,
-            public_fit = false,
-            experimental_public = true,
+            public_fit = _experimental_generalized_fit_supported(design.spec),
+            experimental_public = false,
             guarded_local_fit = false,
         )
     elseif design.spec.family === :mgmfrm && design.spec.estimation_status === :specified_only
@@ -1390,7 +1390,7 @@ function _fit_recovery_layout(fit::GMFRMFit, parameter_space::Symbol)
         scope = :scalar_gmfrm_fit_ready_candidate,
         fit_ready = true,
         public_fit = true,
-        experimental_public = true,
+        experimental_public = false,
         guarded_local_fit = false,
     )
     if parameter_space === :direct

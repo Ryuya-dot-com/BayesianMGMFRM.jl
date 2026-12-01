@@ -11,7 +11,7 @@ using Random
 using Statistics
 
 const RP = BayesianMGMFRM.ValidationSuite.RecoveryPlanning
-const EXP = BayesianMGMFRM.Experimental
+const EXP = BayesianMGMFRM.Models
 const SIM = BayesianMGMFRM.ScaleIdentifiedMGMFRM
 
 @testset "CR6: Zero-Supporting Scale Priors, Transparent Prior Summary, Hardened MGMFRM & v0.2 SBC" begin

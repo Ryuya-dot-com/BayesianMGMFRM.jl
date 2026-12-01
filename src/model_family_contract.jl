@@ -25,7 +25,7 @@ end
 
 function _model_family_branch_rows()
     experimental_entrypoint =
-        "BayesianMGMFRM.Experimental.fit(spec)"
+        "BayesianMGMFRM.Models.fit(spec)"
     return (
         _model_family_branch_row(;
             branch = :mfrm_rating_scale,
@@ -64,15 +64,27 @@ function _model_family_branch_rows()
             claim_scope = :fixed_coefficient_multidimensional_mfrm,
         ),
         _model_family_branch_row(;
+            branch = :gmfrm_shared_step_gpcm,
+            family = :gmfrm,
+            dimensionality = :unidimensional,
+            category_kernel = :generalized_partial_credit,
+            loading_policy = :item_discrimination_times_rater_consistency,
+            step_owner = :global,
+            implementation_status = :stable_supported,
+            fit_available = true,
+            entrypoint = "BayesianMGMFRM.fit(spec)",
+            claim_scope = :scalar_rater_consistency_only,
+        ),
+        _model_family_branch_row(;
             branch = :gmfrm_rater_step_gpcm,
             family = :gmfrm,
             dimensionality = :unidimensional,
             category_kernel = :generalized_partial_credit,
             loading_policy = :item_discrimination_times_rater_consistency,
             step_owner = :rater,
-            implementation_status = :guarded_experimental,
+            implementation_status = :stable_supported,
             fit_available = true,
-            entrypoint = experimental_entrypoint,
+            entrypoint = "BayesianMGMFRM.fit(spec)",
             claim_scope = :scalar_rater_consistency_only,
         ),
         _model_family_branch_row(;
@@ -257,25 +269,27 @@ function _model_family_category_contract(spec::FacetSpec)
     else
         :multidimensional_generalized_partial_credit
     end
-    source_scale = family === :mgmfrm ? 1.7 : 1.0
+    source_scale = _guarded_logit_scale(spec)
     normal_ogive_reference = family === :mgmfrm ? 1.702 : nothing
     return (;
         family = kernel,
         probability_form = :adjacent_category_cumulative_softmax,
         threshold_regime = spec.thresholds,
         n_categories = length(spec.data.category_levels),
-        source_scale_constant = source_scale,
+        source_scale_constant = source_scale in (1.0, 1.7) ? source_scale : nothing,
         implementation_scale_constant = source_scale,
         normal_ogive_minimax_reference_constant = normal_ogive_reference,
         source_scale_contract = family === :mgmfrm ?
             :uto_2021_equation_6_uses_1_7 :
+            family === :gmfrm && !(source_scale in (1.0, 1.7)) ? :user_selected_multiplier :
+            family === :gmfrm && source_scale == 1.7 ? :uto_and_ueno_2020_appendix_uses_1_7 :
             family === :gmfrm ?
                 :uto_and_ueno_2020_equation_9_has_no_1_7 :
                 :unit_rasch_scale,
         scale_precision_policy = family === :mgmfrm ?
             :implement_published_1_7_literal_not_1_702_reference :
             :not_applicable,
-        source_literal_matches_implementation = true,
+        source_literal_matches_implementation = source_scale in (1.0, 1.7),
         cross_family_scale_comparison = family in (:gmfrm, :mgmfrm) ?
             :requires_explicit_harmonization : :reference_unit_scale,
         generalized_discrimination = family in (:gmfrm, :mgmfrm),
@@ -301,9 +315,9 @@ function _model_family_step_contract(spec::FacetSpec)
         n_vectors = length(spec.data.item_levels)
         constraint = :sum_to_zero_within_item
     elseif family === :gmfrm
-        owner = :rater
-        sharing = :rater_specific_shared_across_items_and_persons
-        n_vectors = length(spec.data.rater_levels)
+        owner = _gmfrm_step_owner(spec)
+        sharing = owner === :global ? :shared_across_items_raters_and_persons : :rater_specific_shared_across_items_and_persons
+        n_vectors = _gmfrm_step_groups(spec)
         constraint = :first_step_zero_remaining_steps_sum_to_zero
     else
         owner = :item
@@ -323,11 +337,10 @@ function _model_family_step_contract(spec::FacetSpec)
     )
 end
 
-function _model_family_support_contract(spec::FacetSpec,
-        equation,
-        q_validation)
-    stable = spec.estimation_status === :fit_supported
-    experimental = equation.experimental_fit_available
+function _model_family_support_contract(spec::FacetSpec, q_validation)
+    availability = _public_model_availability(spec)
+    stable = availability.stability === :stable
+    experimental = availability.stability === :experimental
     warning_checks = q_validation === nothing ? () :
         Tuple(row.check for row in q_validation.rows
             if row.severity === :warning)
@@ -335,8 +348,7 @@ function _model_family_support_contract(spec::FacetSpec,
     status = stable ? :stable_supported :
         warning_bearing ? :guarded_experimental_warning_bearing :
         experimental ? :guarded_experimental : :specified_only
-    entrypoint = stable ? "BayesianMGMFRM.fit(spec)" :
-        experimental ? "BayesianMGMFRM.Experimental.fit(spec)" : nothing
+    entrypoint = availability.fit_available ? availability.entrypoint : nothing
     return (;
         implementation_status = status,
         representation_available = true,
@@ -355,7 +367,7 @@ function _model_family_exact_branch(spec::FacetSpec, item_structure)
     _is_mfrm_fixed_q(spec) && return :mfrm_fixed_q
     spec.family === :mfrm && return spec.thresholds === :rating_scale ?
         :mfrm_rating_scale : :mfrm_partial_credit
-    spec.family === :gmfrm && return :gmfrm_rater_step_gpcm
+    spec.family === :gmfrm && return _gmfrm_shared_steps(spec) ? :gmfrm_shared_step_gpcm : :gmfrm_rater_step_gpcm
     spec.dimensions == 1 && return :mgmfrm_unidimensional_item_step_gpcm
     item_structure.classification === :between_item &&
         return :mgmfrm_fixed_q_between_item_gpcm
@@ -442,11 +454,7 @@ function model_family_contract(spec::FacetSpec)
                 nothing : q_identification.
                     conservative_stable_structure_ready,
         ),
-        support = _model_family_support_contract(
-            spec,
-            equation,
-            q_validation,
-        ),
+        support = _model_family_support_contract(spec, q_validation),
     )
 end
 

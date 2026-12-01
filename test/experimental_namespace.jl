@@ -21,21 +21,21 @@ function _experimental_namespace_data()
 end
 
 @testset "experimental namespace boundary" begin
-    @test isdefined(BayesianMGMFRM, :Experimental)
-    @test :Experimental ∉ names(BayesianMGMFRM)
+    @test isdefined(BayesianMGMFRM, :Models)
+    @test :Models ∉ names(BayesianMGMFRM)
     @test :GMFRMFit ∉ names(BayesianMGMFRM)
     @test :MGMFRMFit ∉ names(BayesianMGMFRM)
-    @test isdefined(BayesianMGMFRM.Experimental, :GMFRMFit)
-    @test isdefined(BayesianMGMFRM.Experimental, :MGMFRMFit)
+    @test isdefined(BayesianMGMFRM.Models, :GMFRMFit)
+    @test isdefined(BayesianMGMFRM.Models, :MGMFRMFit)
     @test :GMFRMFit in names(BayesianMGMFRM.Legacy)
     @test :MGMFRMFit in names(BayesianMGMFRM.Legacy)
-    experimental = BayesianMGMFRM.Experimental
+    experimental = BayesianMGMFRM.Models
     contract = experimental.surface_contract()
 
     @test contract.schema == "bayesianmgmfrm.experimental_surface.v1"
     @test contract.stability === :experimental
     @test contract.legacy_status === :compatibility_only
-    @test contract.entrypoint == "BayesianMGMFRM.Experimental.fit(spec)"
+    @test contract.entrypoint == "BayesianMGMFRM.Models.fit(spec)"
     @test contract.legacy_entrypoint ==
         "BayesianMGMFRM.fit(spec; experimental = true)"
     @test Set(contract.reader_facing_bindings) == Set((
@@ -88,8 +88,8 @@ end
         release_scope.public_fit_surfaces,
     )
     @test length(generalized_surfaces) == 2
-    @test all(row -> row.entrypoint == contract.entrypoint,
-        generalized_surfaces)
+    @test all(row -> row.entrypoint == (row.family === :gmfrm ?
+        "BayesianMGMFRM.fit(spec)" : contract.entrypoint), generalized_surfaces)
     @test all(row -> row.legacy_entrypoint == contract.legacy_entrypoint,
         generalized_surfaces)
     mfrm_surface = only(row for row in release_scope.public_fit_surfaces
@@ -175,9 +175,10 @@ end
         @test support.issue === nothing
         equation = model_equation(spec)
         @test !equation.fit_ready
-        @test equation.experimental_fit_available
-        @test equation.experimental_fit_entrypoint ==
-            "BayesianMGMFRM.Experimental.fit(spec)"
+        @test equation.fit_available
+        @test equation.experimental_fit_available == (spec.family === :mgmfrm)
+        @test equation.fit_entrypoint == (spec.family === :gmfrm ?
+            "BayesianMGMFRM.fit(spec)" : contract.entrypoint)
         @test equation.implementation_gap_scope ===
             :stable_compiler_and_broader_scope
         @test !isempty(equation.implementation_gaps)
@@ -224,9 +225,9 @@ end
     @test all(row -> row.status === :reference_zero,
         stable_layout_public.fixed_coordinates)
     for layout in (gmfrm_layout_public, mgmfrm_layout_public)
-        @test layout.stability === :experimental
+        @test layout.stability === (layout.family === :gmfrm ? :stable : :experimental)
         @test layout.fit_available
-        @test layout.entrypoint == contract.entrypoint
+        @test layout.entrypoint == (layout.family === :gmfrm ? "BayesianMGMFRM.fit(spec)" : contract.entrypoint)
         @test all(field -> !haskey(layout, field), forbidden_layout_fields)
         @test all(row -> !haskey(row, :status), layout.transforms)
         @test all(row -> !haskey(row, :status), layout.constraints)
@@ -259,8 +260,9 @@ end
     @test all(row -> row.stability === :stable && row.fit_available &&
         row.entrypoint == "BayesianMGMFRM.fit(spec)", stable_domain_public)
     for rows in (gmfrm_domain_public, mgmfrm_domain_public)
-        @test all(row -> row.stability === :experimental &&
-            row.fit_available && row.entrypoint == contract.entrypoint, rows)
+        @test all(row -> row.stability === (row.family === :gmfrm ? :stable : :experimental) &&
+            row.fit_available && row.entrypoint == (row.family === :gmfrm ?
+            "BayesianMGMFRM.fit(spec)" : contract.entrypoint), rows)
         @test all(row -> all(field -> !haskey(row, field),
             forbidden_layout_fields), rows)
     end
@@ -303,7 +305,7 @@ end
     @test isequal(model_ladder(), model_ladder(view = :full))
     public_ladder = model_ladder(view = :public)
     @test count(row -> row.stability === :experimental && row.fit_available,
-        public_ladder) == 3
+        public_ladder) == 2
     @test all(row -> all(field -> !haskey(row, field),
         (:scope, :estimation_status, :public_fit, :experimental_public)),
         public_ladder)
@@ -404,16 +406,21 @@ end
         backend = :advancedhmc,
         cache_controls...,
     )
-    @test namespaced_key == legacy_key
+    @test namespaced_key == legacy_key == fit_cache_key(gmfrm_spec; cache_controls...)
 
     run_fit_smoke = abspath(PROGRAM_FILE) == abspath(@__FILE__) ||
         lowercase(get(ENV,
             "BAYESIANMGMFRM_EXPERIMENTAL_BOUNDARY_SMOKE", "false")) in
             ("1", "true", "yes")
     if run_fit_smoke
-        gmfrm_fit = experimental.fit(gmfrm_spec; smoke_controls...)
+        gmfrm_fit = fit(gmfrm_spec; method=:nuts, smoke_controls...)
+        @test gmfrm_fit.draws == experimental.fit(gmfrm_spec; smoke_controls...).draws
         @test gmfrm_fit isa experimental.GMFRMFit
-        @test fit_metadata(gmfrm_fit).experimental_public
+        @test !fit_metadata(gmfrm_fit).experimental_public
+        plan = loo_refit_plan(gmfrm_spec; observations=[1])
+        heldout = loo_refit(gmfrm_spec, plan; smoke_controls...)
+        @test heldout.n_refits == 1
+        @test !only(heldout.fit_rows).experimental
         gmfrm_mcse = posterior_mcse(gmfrm_fit)
         @test all(row -> row.parameter_space === :direct_constrained,
             gmfrm_mcse)
@@ -455,12 +462,12 @@ end
             )
             @test cache_record.object === :fit_cache
             @test cache_record.fit isa experimental.GMFRMFit
-            @test cache_record.artifact.entrypoint == contract.entrypoint
+            @test cache_record.artifact.entrypoint == "BayesianMGMFRM.fit(spec)"
             @test cache_record.artifact.legacy_entrypoint ==
                 contract.legacy_entrypoint
             @test isfile(cache_path)
 
-            cache_hit = experimental.cached_fit(
+            cache_hit = BayesianMGMFRM.cached_fit(
                 gmfrm_spec;
                 cache_path,
                 cache_controls...,
@@ -469,21 +476,12 @@ end
         end
     end
 
-    unsupported = mfrm_spec(
-        data;
-        family = :gmfrm,
-        thresholds = :rating_scale,
-        discrimination = :rater,
-    )
-    unsupported_status =
-        BayesianMGMFRM._guarded_generalized_spec_status(unsupported)
+    unsupported = mfrm_spec(data; family=:gmfrm, discrimination=:rater,
+        anchors=[(block=:rater, level="R1", value=0.0, type=:hard)])
+    unsupported_status = BayesianMGMFRM._guarded_generalized_spec_status(unsupported)
     @test !unsupported_status.supported
-    @test unsupported_status.issue isa
-        BayesianMGMFRM._GuardedGeneralizedSupportIssue
-    @test unsupported_status.issue.option === :thresholds
-    @test unsupported_status.issue.value === :rating_scale
-    @test unsupported_status.issue.next_gate ===
-        :guarded_generalized_threshold_contract
+    @test unsupported_status.issue.option === :anchors
+    @test !model_equation(unsupported).fit_available
     @test !model_equation(unsupported).experimental_fit_available
     @test_throws ArgumentError experimental.fit(
         unsupported;

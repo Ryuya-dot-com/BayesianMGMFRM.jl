@@ -1,6 +1,6 @@
 module RaterGroupExample
 using BayesianMGMFRM
-const RG=BayesianMGMFRM.Experimental.RaterGroupEffects
+const RG=BayesianMGMFRM.Models.RaterGroupEffects
 """One saved simulated dataset; illustrative priors, no new generation."""
 function inputs()
     table=include(joinpath(@__DIR__,"data/rater_group_positive.jl"))

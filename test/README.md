@@ -9,7 +9,7 @@ as a complete suite or old CI as validation of a new commit.
 
 | Change | First check | When to expand |
 | --- | --- | --- |
-| Internal prose / roadmap | Review links, claims and `git diff --check` | Public wording: `julia --startup-file=no scripts/public_language_gate.jl`; published manual/build changes: documentation build |
+| Documentation and roadmap | Review links, claims and `git diff --check` | Public wording: `julia --startup-file=no scripts/public_language_gate.jl`; published manual/build changes: documentation build |
 | Saved-draw summaries, MCSE, contrasts, response surfaces | `julia --startup-file=no --project=. test/postprocessing.jl` | Renderer changes: `test/response_surface_render.jl`; shared report/cache changes: `fitting_reports` |
 | Normalized prior / location map | Relevant standalone density, gradient or prior check below | Public fit/save changes: explicit tiny smoke and `generalized` |
 | Sampler / shared likelihood / fit controls | Relevant deterministic regression and tiny fit | Affected fitting groups on supported Julia versions; shared numerical/dependency changes: ordinary integration |
@@ -174,11 +174,12 @@ The normalized-C prediction binding audit is also sampler-free. It uses the
 saved B01-R0/R1 inputs and B01-R0-050 full-data fit from a completed foundation
 assessment to check training-target isolation, wrong-input rejection, heldout
 IDs, log-domain scores and covariance-aware MCSE. It writes a new receipt and
-adds no independent evaluation panels:
+adds no independent evaluation panels. Set `FOUNDATION_STUDY_DIR` to the directory
+containing the archived assessment inputs and saved fit before running either replay:
 
 ```sh
 julia --startup-file=no --project=. test/mgmfrm_foundation_prediction.jl \
-  results/workflows/20261004-foundation-fixed-facet-assessment-01 \
+  "$FOUNDATION_STUDY_DIR" \
   /tmp/new-foundation-prediction-binding.json
 ```
 
@@ -188,7 +189,7 @@ without fitting. It currently requires macOS, matching the local study runner:
 
 ```sh
 julia --startup-file=no --project=. test/mgmfrm_foundation_prediction_run.jl \
-  results/workflows/20261004-foundation-fixed-facet-assessment-01 \
+  "$FOUNDATION_STUDY_DIR" \
   /tmp/new-foundation-prediction-run.json
 python3 test/mgmfrm_foundation_prediction_study.py -v
 ```

@@ -26,24 +26,24 @@ tests=@testset "Source-bound common heldout scoring (no MCMC)" begin
         category_levels=original.category_levels)
     legacy=[reporting_fit(f;data,chains=2,ndraws=20,warmup=0) for f in (:mfrm,:gmfrm,:mgmfrm)]
     r=F.synthetic_record(F.target())
-    corr=B.Experimental.CorrelatedMGMFRMFit(r;expected_identity=r.target_identity)
+    corr=B.Models.CorrelatedMGMFRMFit(r;expected_identity=r.target_identity)
     fixed=[prediction_fixed_fixture(kind) for kind in
         (:independent,:correlated,:exchangeable,:exchangeable_correlated)]
     cases=Any[]
     for fit in legacy
-        prior=fit isa MFRMFit ? fit.prior : B.Experimental.GeneralizedPrior(;B._source_fixture_prior_values(fit.prior)...)
+        prior=fit isa MFRMFit ? fit.prior : B.Models.GeneralizedPrior(;B._source_fixture_prior_values(fit.prior)...)
         push!(cases,(;fit,prior,case=source_case(fit.design.spec),
             native=pointwise_loglikelihood_matrix(fit)))
     end
     for model in (:exchangeable,:source)
         fit=normalized_fixture(r;model)
         p=fit.record.prior
-        prior=B.Experimental.NormalizedMGMFRMPrior(;prior_model=p.prior_model,p.scales...,source_rater=p.source_rater)
+        prior=B.Models.NormalizedMGMFRMPrior(;prior_model=p.prior_model,p.scales...,source_rater=p.source_rater)
         push!(cases,(;fit,prior,case=source_case(r.spec),
             native=B._recorded_mgmfrm_samples(fit).diagnostics.direct_values.pointwise_loglikelihood))
     end
-    push!(cases,(;fit=corr,prior=B.Experimental.GeneralizedPrior(;r.prior.scales...),
-        case=source_case(r.spec,s->B.Experimental.correlated(s;lkj_eta=r.prior.lkj_eta)),
+    push!(cases,(;fit=corr,prior=B.Models.GeneralizedPrior(;r.prior.scales...),
+        case=source_case(r.spec,s->B.Models.correlated(s;lkj_eta=r.prior.lkj_eta)),
         native=B._recorded_mgmfrm_samples(corr).diagnostics.direct_values.pointwise_loglikelihood))
     push!(fixed,prediction_fixed_fixture(:independent;D=3))
     for fixture in fixed
@@ -51,8 +51,8 @@ tests=@testset "Source-bound common heldout scoring (no MCMC)" begin
         spec=B._fixed_q_result_spec((;fit.record))
         exchangeable=fit isa B._ExchangeableMFRMFit
         correlated=fit isa B._CorrelatedMFRMFit || (exchangeable && fit.record.spec isa B.CorrelatedMFRMSpec)
-        prior=exchangeable ? B.Experimental.ExchangeablePrior(;fit.record.prior.scales...) : MFRMPrior()
-        wrap=correlated ? s->B.Experimental.correlated(s;lkj_eta=3) : identity
+        prior=exchangeable ? B.Models.ExchangeablePrior(;fit.record.prior.scales...) : MFRMPrior()
+        wrap=correlated ? s->B.Models.correlated(s;lkj_eta=3) : identity
         n=B.LogDensityProblems.dimension(reference)
         native=reduce(vcat,permutedims(B._mfrm_fixed_q_pointwise(reference,row[1:n])) for row in eachrow(fit.record.run.draws))
         push!(cases,(;fit,prior,case=source_case(spec,wrap),native))
@@ -119,7 +119,7 @@ tests=@testset "Source-bound common heldout scoring (no MCMC)" begin
     @test_throws ArgumentError B.prediction_fold_observations(a.fit,wrongprior)
     fullfit=reporting_fit(:mfrm;data=a.case.model.data,chains=2,ndraws=20,warmup=0)
     @test_throws ArgumentError B.prediction_fold_observations(fullfit,req)
-    @test_throws ArgumentError prepare(a.case,B.Experimental.GeneralizedPrior())
+    @test_throws ArgumentError prepare(a.case,B.Models.GeneralizedPrior())
     @test_throws ArgumentError prepare(a.case,a.prior;dataset_id=" ")
     @test_throws ArgumentError B.prediction_refit_plan(a.case.model,a.case.plan;prior=a.prior,
         dataset_id="bad",observation_ids=fill("duplicate",length(a.case.ids)))
@@ -131,7 +131,7 @@ tests=@testset "Source-bound common heldout scoring (no MCMC)" begin
         dataset_id="bad",observation_ids=a.case.ids)
     corrupt=deepcopy(corr);corrupt.record.run.draws[1,1]+=1
     @test_throws ArgumentError B.prediction_fold_observations(corrupt,prepare(cases[6].case,cases[6].prior).folds[1])
-    eta_case=merge(cases[6].case,(;model=B.Experimental.correlated(cases[6].case.model.base_spec;lkj_eta=3)))
+    eta_case=merge(cases[6].case,(;model=B.Models.correlated(cases[6].case.model.base_spec;lkj_eta=3)))
     @test_throws ArgumentError B.prediction_fold_observations(corr,prepare(eta_case,cases[6].prior).folds[1])
     @test_throws ArgumentError B.prediction_fold_observations(cases[4].fit,prepare(cases[5].case,cases[5].prior).folds[1])
 

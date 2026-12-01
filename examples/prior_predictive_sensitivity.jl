@@ -6,7 +6,7 @@ const B=BayesianMGMFRM
 
 function compare_saved_priors(spec, posterior_path, output; seeds, ndraws=500)
     posterior=B.load_prior_sensitivity(posterior_path)
-    priors=[e.prior_id => B.Experimental.NormalizedMGMFRMPrior(;
+    priors=[e.prior_id => B.Models.NormalizedMGMFRMPrior(;
         prior_model=e.evaluation.prior.prior_model,
         source_rater=e.evaluation.prior.source_rater,
         e.evaluation.prior.scales...) for e in posterior.ledger if e.evaluation!==nothing]

@@ -2,46 +2,32 @@
 
 [![CI](https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl/actions/workflows/CI.yml)
 
-**Estimate person ability, task difficulty and rater severity, with Bayesian uncertainty.**
+When a performance receives a low score, how much does it matter who judged it?
+BayesianMGMFRM.jl fits many-facet Rasch models to ratings. When judges score
+overlapping sets of performances, you can compare their severity while accounting
+for the people and tasks they rated. You can also estimate task difficulty and differences between performers.
+The same approach can be used for scores
+from speaking tests, music competitions and other performance assessments.
 
-When judges score a performance, a low score can reflect the performance, the
-task or the judge's severity. BayesianMGMFRM.jl models these influences together.
-Start with one-dimensional many-facet Rasch measurement (MFRM).
+**[Compare two judges in a worked example](docs/src/first-analysis.md)** using
+72 artificial ratings. You can read the result and figures without installing
+software, or [install the Julia version used in the example](docs/src/installation.md)
+to fit it yourself. R users can start with the [R walkthrough](interfaces/R/BayesianMGMFRM/README.md).
+This development version (`0.2.0-DEV`) requires Julia 1.10.8 or newer.
 
-## Start here
+![Estimated severity of three judges and the difference between R2 and R1](docs/src/assets/first-analysis-v02/posterior.png)
 
-**[Your First Rating Analysis](docs/src/first-analysis.md)** answers one question:
-*is R2 more severe than R1?* Follow the supplied ratings, one analysis, its
-figures and the meaning of the result. You can read it without running Julia.
+*Which judge is stricter? The right panel shows the estimated difference
+R2 − R1. Its 90% credible interval runs from −0.50 to 0.75 logits. Both directions
+are plausible given these ratings and the model.*
 
-![Isometric rater severities and joint R2 minus R1 posterior contrast](docs/src/assets/first-analysis-v02/posterior.png)
+## Use your own ratings
 
-*Estimated from artificial teaching data under the standard `0.2.0-DEV`
-isometric 1D partial-credit MFRM (`prior = :default`). Left: posterior medians
-and central 90% credible intervals for all three raters on the zero-sum
-isometric scale (every rater has quantified uncertainty without pinning `R1 = 0`).
-Right: joint posterior draws of `R2 − R1` (mean `0.132` logit, median `0.141`
-logit, 90% interval `[−0.499, 0.746]`). The interval spans zero, so these
-ratings do not clearly establish which rater is more severe under this model
-and prior; they do not prove equivalence.*
+Start with one row per score, identifying the person, task and judge. The
+[data guide](docs/src/data-validation.md) shows how to read a ratings table,
+map your column names and check whether the assignments connect the judges
+you want to compare. For questions about multiple traits, groups or scoring
+criteria, see the [model guide and its design requirements](docs/src/scope.md).
 
-To run the example, follow [installation](docs/src/installation.md), then return
-to the tutorial. This source and manual are package **0.2.0-DEV (unreleased)**
-for Julia 1.10.8 or newer. The installation guide gives the exact Git revision
-and an alternative for local development.
-
-## After the first analysis
-
-- [Use your own ratings](docs/src/data-validation.md#import-csv) with the [recommended isometric 1D specification (`prior = :default`)](docs/src/first-analysis.md#recommended-standard-specification).
-- [Fit Bayesian and frequentist MFRM, GMFRM, and scale-identified MGMFRM models from R](interfaces/R/BayesianMGMFRM/README.md) with `posterior` draws, covariances, contrasts, diagnostics, and portable JSON handoffs.
-- [Choose a figure](docs/src/visualization-gallery.md) for a supported fitted model.
-- [Find a recipe](docs/src/examples.md), a [function](docs/src/api.md), or the [Stan and brms migration guide](docs/src/migration-stan-brms.md).
-- [Check available models and operations](docs/src/scope.md), including the
-  design requirements for generalized, multidimensional and multi-outcome models.
-- [Get help](docs/src/contributing.md) if an operation fails.
-
-## Citation and license
-
-Cite the exact software snapshot and the model references used in your analysis:
-see [CITATION.cff](CITATION.cff) and [citation guidance](docs/src/registration.md).
-MIT License; see [LICENSE](LICENSE).
+[Manual](docs/src/index.md) · [Release notes](NEWS.md) · [Help](docs/src/contributing.md) ·
+[How to cite](CITATION.cff) · [MIT license](LICENSE)

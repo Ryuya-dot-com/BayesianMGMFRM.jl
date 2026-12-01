@@ -10,7 +10,7 @@ using Statistics
 using Test
 
 const _SIM = BayesianMGMFRM.ScaleIdentifiedMGMFRM
-const _EXP = BayesianMGMFRM.Experimental
+const _EXP = BayesianMGMFRM.Models
 
 function _cr4_make_spec(;
         P::Int = 6,

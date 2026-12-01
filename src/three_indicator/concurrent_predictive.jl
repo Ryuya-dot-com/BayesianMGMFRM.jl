@@ -209,7 +209,7 @@ function check(f::F.Fit;seed,interval=.95,conditioning=:existing_levels,qualific
         predictive_precision=:reported_by_quantity,discrete_endpoints_unresolved=unresolved,
         discrepancy_definition=:max_absolute_ac_count_residual_over_conditional_sd,
         retained_response_cube=false,result...)
-    safe=B.Experimental.JointRatings.W.jsonsafe(body);d=R.normalized(safe)
+    safe=B.Models.JointRatings.W.jsonsafe(body);d=R.normalized(safe)
     d["content_hash"]=B._cache_hash(d)
     check_report(JSON3.read(JSON3.write(d)))
 end

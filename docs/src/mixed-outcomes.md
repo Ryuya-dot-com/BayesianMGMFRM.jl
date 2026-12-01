@@ -43,10 +43,10 @@ Keep the three multi-outcome routes distinct:
    independent within an event given all declared owner/performance effects;
    check residual within-event dependence via `paired_cells` in
    `predictive_check`.
-2. **[Concurrent Three-Outcome Study](concurrent-three-outcome.md) (`Experimental.ThreeIndicator`):**
+2. **[Concurrent Three-Outcome Study](concurrent-three-outcome.md) (`Models.ThreeIndicator`):**
    Dedicated model for the two-study `9/9/2` speaking protocol with an explicit
    within-event Plackett copula association parameter.
-3. **[Star-Factorized Multi-Criterion Association](star-association.md) (`Experimental.StarAssociation`):**
+3. **[Star-Factorized Multi-Criterion Association](star-association.md) (`Models.StarAssociation`):**
    Complete-event ordinal/binary multi-criterion rating model with explicit
    root–branch log-odds-ratio association terms.
 

@@ -71,7 +71,7 @@ end
 end
 
 @testset "Optional MGMFRM locations retain warnings and survive cache reload" begin
-    fit = B.Experimental.fit(specification(Bool[1 0; 1 0; 0 1; 0 1]);
+    fit = B.Models.fit(specification(Bool[1 0; 1 0; 0 1; 0 1]);
         ndraws = 12, warmup = 10, chains = 2, seed = 92123, max_depth = 3)
     baseline = diagnostics(fit)
     @test !hasproperty(baseline, :location_rows)

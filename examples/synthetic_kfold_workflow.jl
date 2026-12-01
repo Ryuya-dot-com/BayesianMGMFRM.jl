@@ -23,7 +23,7 @@ function synthetic_kfold_workflow(directory; sampler, seed::Int=261011)
     ispath(directory) && throw(ArgumentError("output directory already exists"))
     Set(keys(sampler)) == Set((:chains, :warmup, :ndraws, :max_depth)) ||
         throw(ArgumentError("supply exactly chains, warmup, ndraws and max_depth"))
-    B, E = BayesianMGMFRM, BayesianMGMFRM.Experimental
+    B, E = BayesianMGMFRM, BayesianMGMFRM.Models
     response_orders = ((1,2,3,4), (1,2,4,3), (2,1,3,4), (2,1,4,3))
     rows = [(; person="P$p", item="I$i", rater="R$r",
         score=mod(p + 2r + i + div(p*i, 2), 3),

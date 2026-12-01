@@ -5,7 +5,7 @@ import ..ThreeIndicatorConcurrentChecks as Fixtures
 const B=BayesianMGMFRM
 const Normal=B.Distributions.Normal
 const logpdf=B.Distributions.logpdf
-const T=B.Experimental.ThreeIndicator
+const T=B.Models.ThreeIndicator
 const C=T.Concurrent
 const F=T.ConcurrentWorkflow
 const P=T.ConcurrentPriorPredictive

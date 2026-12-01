@@ -20,7 +20,7 @@ function legacy_payload(fit::B._RecordedMGMFRMFit;
         environment = B._artifact_inclusion_flag(include_environment),
         package_status = B._artifact_inclusion_flag(include_environment && include_packages))
     return (; schema = B._recorded_mgmfrm_schemas(fit).artifact,
-        object = :fit_artifact, family = :mgmfrm, model = metadata.model, status = :experimental,
+        object = :fit_artifact, family = :mgmfrm, model = metadata.model, status = metadata.status,
         manifest = (; object = :fit, family = :mgmfrm, model = metadata.target_contract,
             fit = metadata, diagnostics = diagnostic.summary),
         diagnostics = diagnostic, posterior_summary = posterior_summary(fit),
@@ -118,6 +118,19 @@ function check_fixture(fit)
         @test loaded.record.content_hash==fit.record.content_hash
         @test isequal(fit_metadata(loaded),fit_metadata(fit))
         @test isequal(diagnostics(loaded),diagnostics(fit))
+        if saved.artifact.status === :domain_scoped
+            m = saved.artifact.manifest
+            historical = merge(m.fit, (; status=:experimental, estimation_status=:experimental,
+                                         experimental_public=true))
+            artifact = B._with_archive_metadata(merge(saved.artifact,
+                (; status=:experimental, manifest=merge(m, (; fit=historical))));
+                label=B._recorded_mgmfrm_schemas(fit).label)
+            path_v1 = joinpath(dir, "experimental-v1.jls")
+            save_fit_cache(path_v1, fit; artifact)
+            reopened = load_fit_cache(path_v1)
+            @test reopened.record.content_hash == fit.record.content_hash
+            @test fit_metadata(reopened).status === :domain_scoped
+        end
         @test_throws ArgumentError load_fit_cache(path;expected_cache_key="wrong")
         bad=deepcopy(saved);bad.fit.record.run.draws[1,1]+=.1
         broken=joinpath(dir,"corrupt-source.jls");serialize(broken,bad)

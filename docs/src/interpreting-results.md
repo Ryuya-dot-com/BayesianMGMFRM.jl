@@ -1,8 +1,7 @@
 # Reading Results and Comparing Models
 
 !!! note "Development manual"
-    This snapshot is not an accepted stable release. Use the [matching source](installation.md)
-    and each model's stated support and scientific acceptance.
+    Use the [matching development version](installation.md). For each result, check the design and interpretation limits in its model guide.
 
 After [Your First Rating Analysis](first-analysis.md), check diagnostics,
 uncertainty, predictive adequacy and assumption sensitivity for the quantity you
@@ -560,7 +559,7 @@ bias procedure. It does not establish better performance than either procedure.
 ```julia
 using BayesianMGMFRM
 using BayesianMGMFRM.Legacy
-RI = BayesianMGMFRM.Experimental.RaterItemInteractions
+RI = BayesianMGMFRM.Models.RaterItemInteractions
 # data is a FacetData with person, item, rater and score columns.
 # These prior values and the 0.3-logit practical margin are illustrative.
 prior = RI.Prior(person_sd=1.5, item_sd=1.0, rater_sd=1.0, step_sd=1.0,
@@ -812,8 +811,7 @@ This is a descriptive saved-simulation example, not an empirical application,
 a prior recommendation or validation of population reliability. The source study
 retains all 192 planned/completed fits, including eight unqualified fits; this
 single example adds zero fits and zero independent replications. The saved fit's
-sampling checks passed, but numerical MCSE is not interval calibration or a
-scientific acceptance decision. [Download the numerical summary and provenance](assets/posterior-reliability/summary.json).
+sampling checks passed. MCSE quantifies simulation error in this estimate. Interval calibration requires repeated datasets. [Download the numerical summary and provenance](assets/posterior-reliability/summary.json).
 
 ### Agreement and practical decisions
 
@@ -1393,9 +1391,7 @@ Finally, these posterior risks condition on the fitted model, prior and observed
 data. They are not observed mistakes against known truth, population sensitivity
 or specificity, repeated-study coverage, or future-design error rates. Those
 claims need suitable validation data or a simulation with known truth and an
-explicit target population. The current unfavorable loading-recovery finding
-is not repaired by adding this reporting API; the model's scientific acceptance
-remains separate.
+explicit target population. The loading intervals showed undercoverage in the [fixed-Q recovery study](scope.md#current-scientific-evidence). Interpret them within that study's design and prior settings.
 
 
 ## Posterior ranks within an explicit cohort
@@ -1460,9 +1456,7 @@ These results are conditional on the fitted model, prior and data, for the
 specified observed cohort. They do not establish known-truth ranking accuracy,
 future-performance rankings or selection performance under a new design.
 Ranks can be unstable even when ability differences are negligible; conversely,
-a stable ordering does not establish a practically important gap. Model and prior
-sensitivity, scientific acceptance, and substantive decision criteria remain
-separate from successful rank reporting. No new MCMC is required to change the
+a stable ordering does not establish a practically important gap. Check whether the ranking changes under plausible models or priors, and specify what gap would change the decision. No new MCMC is required to change the
 reported cohort, direction, interval level or top-k query.
 
 ## [Judging rater slopes, ability scales, and multidimensional correlations](@id generalized-slopes-and-correlations)
@@ -1479,7 +1473,8 @@ fits, keep parameter scales, shrinkage, and design connectivity explicit:
    centered deviations `person[p, dim=d] - ability_mean[dim=d]` when comparing
    against centered 1D deviations.
 2. **Person-measurement gains vs. individual rater-slope calibration.** In 200
-   matched datasets under the study prior and a connected 60-person, six-rater
+   matched datasets with item slopes fixed at one, item-owned steps, unit logit
+   scale, and geometric-mean-one rater slopes, under the study prior and a connected 60-person, six-rater
    allocation (three raters per person, four criteria, five categories, 720
    ratings per dataset, true rater slopes `0.468` to `1.871`), estimating rater
    slopes reduced mean person ability RMSE from `0.3481` logits (standard 1D

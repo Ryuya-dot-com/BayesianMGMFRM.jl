@@ -1,9 +1,9 @@
 # The base FacetSpec continues to denote independent abilities.
 """
-    BayesianMGMFRM.Experimental.CorrelatedMFRMSpec
+    BayesianMGMFRM.Models.CorrelatedMFRMSpec
 
 Two-dimensional MFRM specification with estimated population correlation.
-Construct with `BayesianMGMFRM.Experimental.correlated(spec; lkj_eta = 2)`.
+Construct with `BayesianMGMFRM.Models.correlated(spec; lkj_eta = 2)`.
 """
 struct CorrelatedMFRMSpec
     base_spec::FacetSpec

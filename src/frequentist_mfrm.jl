@@ -3402,6 +3402,56 @@ function compare_mmle_models(pairs_vec::AbstractVector{<:Pair}; criterion::Symbo
     return merge(body, (; report_hash = B._cache_hash(body)))
 end
 
+# Compare at common covariate values. A reference intercept and the common slopes cancel.
+function _population_contrast(r, group, reference, interval, z_crit, se_type)
+    design = r.summary.population.design
+    g = findfirst(isequal(group), design.groups)
+    h = findfirst(isequal(reference), design.groups)
+    !isnothing(g) && !isnothing(h) && g != h ||
+        throw(ArgumentError("select two distinct modeled population groups"))
+    group, reference = design.groups[g], design.groups[h]
+    compared = filter(!=(design.reference), design.groups)
+    offset = size(r.mrcml_operator.A_free, 2) + Int(get(design, :has_intercept, false))
+    indices = Int[]
+    weights = Float64[]
+    joint = get(r.summary, :calibration, nothing)
+    transfer_ok = !isnothing(joint) && joint.status === :available
+    gradient = transfer_ok ? zeros(length(joint.coordinates)) : Float64[]
+    for (label, sign) in ((group, 1), (reference, -1))
+        isequal(label, design.reference) && continue
+        i = findfirst(isequal(label), compared)
+        push!(indices, offset+i)
+        push!(weights, sign)
+        if transfer_ok
+            c = joint.contrasts[i]
+            gradient .+= sign .* c.gradient
+        end
+    end
+    estimate = dot(weights, view(r.u_free, indices))
+    function conditional_se(covariance)
+        isnothing(covariance) && return missing
+        v = dot(weights, view(covariance, indices, indices) * weights)
+        isfinite(v) && v >= -1e-12 ? sqrt(max(v, 0.0)) : missing
+    end
+    observed = conditional_se(r.covariance.free_covariance)
+    sandwich = conditional_se(get(r.covariance, :sandwich_free_covariance, nothing))
+    conditional = se_type === :sandwich ? sandwich : observed
+    basis = se_type === :sandwich ? :person_cluster_huber_white_sandwich : :constrained_observed_information_delta
+    details = (;)
+    if !isnothing(joint)
+        variance = transfer_ok ? max(0.0, dot(gradient, joint.covariance * gradient)) : missing
+        observed = sqrt(observed^2 + variance)
+        sandwich = sqrt(sandwich^2 + variance)
+        basis = :two_stage_delta
+        details = (;se_type, conditional_se=conditional, calibration_variance=variance, calibration_status=joint.status)
+    end
+    se = se_type === :sandwich ? sandwich : observed
+    z_statistic = !ismissing(se) && se > 0 ? estimate/se : missing
+    (;inference_paradigm=:frequentist, group, reference, estimate, se, observed_se=observed,
+      sandwich_se=sandwich, z_statistic, p_value=ismissing(z_statistic) ? missing : 2 * ccdf(Normal(), abs(z_statistic)),
+      lower=estimate-z_crit*se, upper=estimate+z_crit*se, interval, uncertainty_basis=basis, details...)
+end
+
 function contrast(f::Fit;
         facet::Union{Nothing,Symbol} = nothing,
         left = nothing,
@@ -3490,47 +3540,7 @@ function contrast(f::Fit;
             throw(ArgumentError("grouped population contrast requires both `group` and `reference`"))
         hasproperty(r.summary, :population) ||
             throw(ArgumentError("grouped population contrast requires a grouped MRCML MMLE fit"))
-        pop = r.summary.population
-        d_pop = pop.design
-        ga_i = findfirst(x -> isequal(x, group), d_pop.groups)
-        gb_i = findfirst(x -> isequal(x, reference), d_pop.groups)
-        (ga_i !== nothing && gb_i !== nothing && ga_i != gb_i) ||
-            throw(ArgumentError("select two distinct modeled population groups"))
-        others = findall(!=(d_pop.reference), d_pop.groups)
-        d_xi = size(r.mrcml_operator.A_free, 2)
-        int_off = Bool(get(d_pop, :has_intercept, false)) ? 1 : 0
-        w_free = zeros(Float64, lay.n_free)
-        if ga_i != findfirst(==(d_pop.reference), d_pop.groups)
-            w_free[d_xi + int_off + only(findall(==(ga_i), others))] += 1.0
-        end
-        if gb_i != findfirst(==(d_pop.reference), d_pop.groups)
-            w_free[d_xi + int_off + only(findall(==(gb_i), others))] -= 1.0
-        end
-        est = dot(w_free, r.u_free)
-        V_f_obs = r.covariance.free_covariance
-        V_f_snd = hasproperty(r.covariance, :sandwich_free_covariance) ? r.covariance.sandwich_free_covariance : nothing
-        vo = dot(w_free, V_f_obs * w_free)
-        se_obs = (isfinite(vo) && vo >= -1e-12) ? sqrt(max(vo, 0.0)) : missing
-        vs = V_f_snd === nothing ? NaN : dot(w_free, V_f_snd * w_free)
-        se_snd = (isfinite(vs) && vs >= -1e-12) ? sqrt(max(vs, 0.0)) : missing
-        se_sel = se_type === :sandwich ? se_snd : se_obs
-        z_st = !(se_sel === missing) && se_sel > 0 ? est / se_sel : missing
-        pval = !(z_st === missing) ? 2.0 * ccdf(Normal(), abs(z_st)) : missing
-        return (;
-            inference_paradigm = :frequentist,
-            group = d_pop.groups[ga_i],
-            reference = d_pop.groups[gb_i],
-            estimate = est,
-            se = se_sel,
-            observed_se = se_obs,
-            sandwich_se = se_snd,
-            z_statistic = z_st,
-            p_value = pval,
-            lower = !(se_sel === missing) ? est - z_crit * se_sel : missing,
-            upper = !(se_sel === missing) ? est + z_crit * se_sel : missing,
-            interval = iv,
-            uncertainty_basis = se_type === :sandwich ? :person_cluster_huber_white_sandwich : :constrained_observed_information_delta,
-        )
+        return _population_contrast(r, group, reference, iv, z_crit, se_type)
     end
 
     (left !== nothing && right !== nothing) ||
@@ -3768,7 +3778,12 @@ function save_result(path::AbstractString, f::Fit)
 end
 
 function load_result(f::Fit)
-    checked(f)
+    r = checked(f)
+    calibration = get(r.summary, :calibration, (;))
+    for row in get(calibration, :contrasts, ())
+        row.term == "group[$(repr(row.group))]" || throw(ArgumentError(
+            "saved calibration labels $(repr(row.term)) as the contrast for $(repr(row.group)); refit the grouped MMLE model to obtain valid calibration uncertainties"))
+    end
     return f
 end
 

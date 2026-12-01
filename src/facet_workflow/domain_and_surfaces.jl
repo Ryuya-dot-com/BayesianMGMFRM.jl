@@ -361,13 +361,15 @@ function domain_compilation_summary(design::FacetDesign;
 end
 
 function _surface_status_policy_for_spec(spec::FacetSpec)
+    scalar_fit = spec.family === :gmfrm && _experimental_generalized_fit_supported(spec)
+    supported = spec.estimation_status === :fit_supported || scalar_fit
     return _status_policy_manifest(
         spec.family,
         spec.estimation_status;
-        public_fit = spec.estimation_status === :fit_supported,
+        public_fit = supported,
         experimental_public = false,
-        fit_ready = spec.estimation_status === :fit_supported,
-        claim_scope = _spec_scope(spec),
+        fit_ready = supported,
+        claim_scope = scalar_fit ? :scalar_rater_consistency_only : _spec_scope(spec),
     )
 end
 
@@ -466,6 +468,7 @@ function _model_surface_audit(design::FacetDesign; status_policy = _surface_stat
         haskey(row, :block) || continue
         block = row.block
         ismissing(block) && continue
+        shared_step = block === :rater_steps && _gmfrm_shared_steps(spec)
         prior_scale = _surface_prior_scale(row.prior_block, block)
         push!(rows, (;
             schema = "bayesianmgmfrm.model_surface_audit_row.v1",
@@ -480,8 +483,8 @@ function _model_surface_audit(design::FacetDesign; status_policy = _surface_stat
             external_validated = status_policy.external_validated,
             block,
             compiled_role = row.compiled_role,
-            source_symbol = _surface_source_symbol(spec.family, block; dimensions = spec.dimensions),
-            direct_interpretation = _surface_direct_interpretation(spec.family, block),
+            source_symbol = shared_step ? "d_m" : _surface_source_symbol(spec.family, block; dimensions = spec.dimensions),
+            direct_interpretation = shared_step ? "shared category-use step" : _surface_direct_interpretation(spec.family, block),
             raw_coordinate = row.raw_block,
             constrained_block = row.constrained_block,
             constraint = row.constraint,
@@ -490,7 +493,7 @@ function _model_surface_audit(design::FacetDesign; status_policy = _surface_stat
             prior = row.prior,
             prior_scale,
             prior_parameters = _surface_prior_parameters(spec, block, row.prior_block),
-            report_label = _surface_report_label(block),
+            report_label = shared_step ? :global_category_step : _surface_report_label(block),
             parameter_names = copy(row.parameter_names),
             raw_parameter_names = copy(row.raw_parameter_names),
             block_status = row.status,

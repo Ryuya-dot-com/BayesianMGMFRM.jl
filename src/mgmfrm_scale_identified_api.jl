@@ -801,6 +801,8 @@ function _fit_scale_identified_facet_spec(spec::FacetSpec; method::Union{Nothing
     if spec.family === :mgmfrm
         return _SIM_MOD.fit(_SIM_MOD.model(spec; prior = pr); rest...)
     elseif spec.family === :gmfrm
+        (_guarded_logit_scale(spec) != 1.0 || _gmfrm_shared_steps(spec)) && throw(ArgumentError(
+            "Use Models.fit with GeneralizedPrior for the requested two-slope response equation; a scale-identified prior selects a different model"))
         return _SIM_MOD.fit(_SIM_MOD.gmfrm_model(spec.data; prior = pr); rest...)
     end
     throw(ArgumentError("ScaleIdentifiedMGMFRMPrior requires a FacetSpec with family = :mgmfrm or :gmfrm; got $(repr(spec.family))"))

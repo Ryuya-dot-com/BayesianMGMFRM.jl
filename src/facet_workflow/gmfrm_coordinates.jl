@@ -64,7 +64,7 @@ function _source_step_value(design::FacetDesign,
     free_steps = max(K - 2, 0)
     free_steps == 0 && return _param_zero(params)
     block_range = design.blocks[block]
-    offset = (level_index - 1) * free_steps
+    offset = (_gmfrm_shared_steps(design.spec) ? 0 : level_index - 1) * free_steps
     if source_step <= K - 1
         return params[block_range[offset + source_step - 1]]
     end
@@ -219,7 +219,8 @@ function _gmfrm_source_constrained_params_from_unconstrained(
     return params
 end
 
-function _gmfrm_source_row_terms(design::FacetDesign, params::AbstractVector, row::Int)
+function _gmfrm_source_row_terms(design::FacetDesign, params::AbstractVector, row::Int,
+        multiplier::Float64 = _guarded_logit_scale(design.spec))
     data = design.spec.data
     person_value = params[design.blocks[:person][data.person[row]]]
     rater_value = params[design.blocks[:rater][data.rater[row]]]
@@ -227,7 +228,7 @@ function _gmfrm_source_row_terms(design::FacetDesign, params::AbstractVector, ro
     item_discrimination_value = params[design.blocks[:item_discrimination][data.item[row]]]
     rater_consistency_value = params[design.blocks[:rater_consistency][data.rater[row]]]
     location_value = person_value - item_value - rater_value
-    scale_value = item_discrimination_value * rater_consistency_value
+    scale_value = multiplier * (item_discrimination_value * rater_consistency_value)
     return (;
         person_value,
         rater_value,
@@ -242,12 +243,13 @@ end
 function _gmfrm_source_linear_predictors!(etas::AbstractVector,
         design::FacetDesign,
         params::AbstractVector,
-        row::Int)
+        row::Int,
+        multiplier::Float64 = _guarded_logit_scale(design.spec))
     data = design.spec.data
     K = length(data.category_levels)
     length(etas) == K ||
         throw(ArgumentError("eta vector has length $(length(etas)); expected $K"))
-    terms = _gmfrm_source_row_terms(design, params, row)
+    terms = _gmfrm_source_row_terms(design, params, row, multiplier)
     etas[1] = zero(terms.scale_value * terms.location_value)
     cumulative = zero(etas[1])
     rater_index = data.rater[row]
@@ -268,8 +270,9 @@ function _gmfrm_source_pointwise_loglikelihood(design::FacetDesign, params::Abst
     T = typeof(_param_zero(params) + 0.0)
     etas = Vector{T}(undef, K)
     out = Vector{T}(undef, data.n)
+    multiplier = _guarded_logit_scale(design.spec)
     for row in 1:data.n
-        _gmfrm_source_linear_predictors!(etas, design, params, row)
+        _gmfrm_source_linear_predictors!(etas, design, params, row, multiplier)
         out[row] = etas[data.category[row]] - _logsumexp(etas)
     end
     return out

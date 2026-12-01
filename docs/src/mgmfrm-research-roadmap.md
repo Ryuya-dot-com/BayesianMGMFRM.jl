@@ -1,18 +1,13 @@
 # Evidence for Model Extensions
 
-A new model option needs a defined measurement question, not just an additional
-parameter. For existing functionality, use [Scope and Releases](scope.md),
-[model equations](model-equations.md) and the [model extensions guide](experimental.md).
-This page describes evidence requirements, not results from completed studies.
+The same pattern of ratings can arise from different mechanisms. A judge might
+give similar scores for rhythm and phrasing because the performances show
+both skills to a similar degree, or because the judge uses one scoring rule
+for both. The choice affects what feedback can be given to the performer.
+See [Scope and Releases](scope.md) for available models and the
+[model equations](model-equations.md) for their assumptions.
 
 ## Start from existing explanations
-
-Specify the user's question and the mechanism suggested by prior research, then
-check which established models and software already address it. An unavailable
-mapping in this package or an unverified external configuration is not evidence
-that the capability is new. A useful implementation can contribute explicit
-priors, joint uncertainty, interpretable output and measured efficiency without
-claiming a new statistical model.
 
 For rater effects, keep criterion discrimination loss, general impressions,
 positive/negative spillover, overall severity and central category preference
@@ -60,10 +55,6 @@ not independent validation. Preserve conditional response variation and shared
 effects, and distinguish fixed global estimates from joint posterior uncertainty
 before comparing predictive summaries across estimators.
 
-An implementation can be part of gathering evidence. Separate its
-mathematical/operational checks from support for a substantive or performance
-claim; do not require a complete validation study before any prototype can exist.
-
 Deterministic algebra and cross-implementation checks establish agreement for
 the tested equations and coordinates. Posterior diagnostics address sampling
 quality; they do not establish model adequacy. Parameter recovery studies use
@@ -79,9 +70,8 @@ being studied, rather than treating any completed computation as sufficient.
 
 ## Reproducibility
 
-Use a fixed study specification, source/environment identifiers, explicit seed
-rules and saved outcomes. Historical studies require their matching source and
-evidence archive; this current overview is not their protocol. See
-[Contributing and reproduction](contributing.md) and the
-[development roadmap](roadmap.md). Completing one bounded check does not close
-the larger research question or automatically commission another experiment.
+To reproduce a result, keep the study specification, software versions, random
+seeds and saved outcomes together. For model comparisons also record the
+observations, the prediction target and the uncertainty in the reported
+difference. [Saving and reopening results](api-saved-reporting.md#saved-result-reproduction) ·
+[Development roadmap](roadmap.md)

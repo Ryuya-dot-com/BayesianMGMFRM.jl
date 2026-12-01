@@ -22,7 +22,7 @@ const controls = (; ndraws = 12, warmup = 10, chains = 2, seed = 9273,
 function public_fit(spec, backend; kwargs...)
     mktempdir() do directory
         extra = backend === :cmdstan ? (; cmdstan_cache_dir = directory) : (;)
-        fit_model = spec.family === :mfrm ? fit : B.Experimental.fit
+        fit_model = spec.family === :mfrm ? fit : B.Models.fit
         return fit_model(spec; backend, controls..., extra..., kwargs...)
     end
 end

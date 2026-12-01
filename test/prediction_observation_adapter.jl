@@ -27,7 +27,7 @@ function normalized_fixture(record; model=:exchangeable)
     r = (; schema="bayesianmgmfrm.normalized_fixed_q_samples.v2", spec=deepcopy(record.spec),
         prior=B._mgmfrm_normalized_prior_record(t), target_identity=B._mgmfrm_normalized_prior_identity(t), run)
     r = merge(r, (; content_hash=B._mgmfrm_normalized_sample_hash(r)))
-    return B.Experimental.NormalizedMGMFRMFit(r; expected_identity=r.target_identity)
+    return B.Models.NormalizedMGMFRMFit(r; expected_identity=r.target_identity)
 end
 
 ids(fit) = ["outcome-$n" for n in 1:(fit isa B._ModelComparisonFit ?
@@ -42,7 +42,7 @@ bytes(x) = (io=IOBuffer(); serialize(io, x); take!(io))
     for backend in (:advancedhmc, :cmdstan), K in (2, 4)
         t = F.target(; K, raters=K == 2 ? 1 : 3)
         r = F.synthetic_record(t; backend)
-        push!(fits, B.Experimental.CorrelatedMGMFRMFit(r; expected_identity=r.target_identity))
+        push!(fits, B.Models.CorrelatedMGMFRMFit(r; expected_identity=r.target_identity))
         push!(fits, normalized_fixture(r))
         push!(fits, normalized_fixture(r; model=:source))
     end
@@ -145,7 +145,7 @@ if haskey(ENV, "MGMFRM_ADAPTER_REPLAY")
         path = ENV["MGMFRM_ADAPTER_REPLAY"]
         before = bytes2hex(sha256(read(path)))
         record = deserialize(path)
-        fit = B.Experimental.NormalizedMGMFRMFit(record; expected_identity=record.target_identity)
+        fit = B.Models.NormalizedMGMFRMFit(record; expected_identity=record.target_identity)
         data = record.spec.data
         outcome_ids = ["$(data.person[n])/$(data.item[n])/$(data.rater[n])" for n in 1:data.n]
         selection = [size(record.run.draws, 1), 1, 13, 1]

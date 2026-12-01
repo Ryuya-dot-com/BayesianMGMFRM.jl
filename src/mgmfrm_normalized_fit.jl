@@ -56,14 +56,15 @@ function fit_metadata(fit::_NormalizedMGMFRMFit; view::Symbol=:full)
     return _recorded_mgmfrm_metadata(fit, checked; view)
 end
 
-function _recorded_mgmfrm_metadata(fit::_NormalizedMGMFRMFit, checked; view::Symbol=:full)
+function _recorded_mgmfrm_metadata(fit::_NormalizedMGMFRMFit, checked; view::Symbol=:full, legacy_status=false)
     record, run = checked.record, checked.record.run
     spec, data = record.spec, record.spec.data
     prior_metadata = checked.prior_metadata
+    status = legacy_status ? :experimental : _explicit_mgmfrm_regime(spec, 2).status
     metadata = (; family=:mgmfrm, model=checked.model,
         model_label=_normalized_mgmfrm_label(_normalized_mgmfrm_target(fit)),
-        status=:experimental, estimation_status=:experimental,
-        public_fit=true, experimental_public=true, fitting_available=true,
+        status, estimation_status=status,
+        public_fit=true, experimental_public=status === :experimental, fitting_available=true,
         dimensions=spec.dimensions, dimension_labels=copy(spec.dimension_labels),
         q_matrix=_q_matrix_manifest(spec.q_matrix), item_structure=_model_family_item_structure(spec),
         thresholds=spec.thresholds, likelihood_scale=1.7,
@@ -85,7 +86,7 @@ function _recorded_mgmfrm_metadata(fit::_NormalizedMGMFRMFit, checked; view::Sym
         diagnostic_settings=(; run.checked..., split_chains=run.split_chains_requested),
         data_signature=spec.validation.data_signature, scientific_acceptance=:not_established)
     return view === :full ? metadata : _public_reader_payload(metadata;
-        schema="bayesianmgmfrm.fit_metadata_public.v1", family=:mgmfrm, stability=:experimental)
+        schema="bayesianmgmfrm.fit_metadata_public.v1", family=:mgmfrm, stability=status)
 end
 
 _normalized_mgmfrm_label(target) = "Normalized-prior MGMFRM (estimated loadings and consistency)"

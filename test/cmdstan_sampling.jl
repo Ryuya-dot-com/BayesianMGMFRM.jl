@@ -71,8 +71,8 @@ using BayesianMGMFRM.Legacy
         thresholds = :partial_credit,
         discrimination = :rater,
     )
-    gmfrm_design = BayesianMGMFRM.Experimental.preview(gmfrm_spec)
-    gmfrm_fit = BayesianMGMFRM.Experimental.fit(
+    gmfrm_design = BayesianMGMFRM.Models.preview(gmfrm_spec)
+    gmfrm_fit = BayesianMGMFRM.Models.fit(
         gmfrm_spec;
         backend = :cmdstan,
         ndraws = 2,
@@ -111,8 +111,8 @@ using BayesianMGMFRM.Legacy
         discrimination = :none,
         q_matrix = Bool[1 0; 0 1],
     )
-    mgmfrm_design = BayesianMGMFRM.Experimental.preview(mgmfrm_spec)
-    mgmfrm_fit = BayesianMGMFRM.Experimental.fit(
+    mgmfrm_design = BayesianMGMFRM.Models.preview(mgmfrm_spec)
+    mgmfrm_fit = BayesianMGMFRM.Models.fit(
         mgmfrm_spec;
         backend = :cmdstan,
         ndraws = 2,

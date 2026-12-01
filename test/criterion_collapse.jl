@@ -1,7 +1,7 @@
 module CriterionCollapseChecks
 using Test, Statistics, LinearAlgebra
 import BayesianMGMFRM as B
-const C=B.Experimental.CriterionCollapse
+const C=B.Models.CriterionCollapse
 const L=B.LogDensityProblems
 function prior()
     C.Prior(person_precision_shape=3.,person_precision_rate=2.,rater_precision_shape=3.,

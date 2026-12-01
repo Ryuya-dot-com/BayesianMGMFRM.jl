@@ -28,7 +28,7 @@ correlations and the joint-rating prototype are not yet supported by this
 particular comparison entry point.
 
 An explicit `vary=:mean_profile` also compares saved independent D1 item-step
-PCM fits using `Experimental.MeanProfilePrior`, with item slopes and rater
+PCM fits using `Models.MeanProfilePrior`, with item slopes and rater
 consistency fixed at one. Only item/step means and `item_sd`/`step_sd` may vary.
 Person/rater SDs, category/owner IDs, coefficient policies and all remaining
 prior fields must match. This option does not admit scalar `BayesianMGMFRM.Legacy.MFRMPrior`, free
@@ -74,7 +74,7 @@ and fairness.
 ## Reweight a fixed-scale PCM prior factor
 
 For an independent D1 partial-credit fit with both slope types fixed at one and
-an exchangeable `Experimental.MeanProfilePrior`, the same `prior_sensitivity`
+an exchangeable `Models.MeanProfilePrior`, the same `prior_sensitivity`
 verb accepts a single baseline. First inspect `logprior(baseline;
 components=:factors)`: it lists `rater_severity` and `item_step_residual`, their
 facet/owner IDs, coordinate groups, fixed means/SDs, measure and normalized
@@ -400,7 +400,7 @@ This is the [prior predictive check described in the Stan User's Guide](https://
 
 Use `B.prior_predictive_sensitivity` before fitting to examine scientifically
 plausible alternatives. Pass explicitly constructed
-`B.Experimental.NormalizedMGMFRMPrior` objects as `id => prior` pairs. Its first
+`B.Models.NormalizedMGMFRMPrior` objects as `id => prior` pairs. Its first
 supported scope matches the saved posterior comparison: only the log-loading
 SD varies. The existing normalized-prior generator supplies the draws, including
 the covariance induced by zero-sum blocks. A centered block's supplied scale is
@@ -413,7 +413,7 @@ settings, not recommended defaults.
 ```julia
 posterior = B.load_prior_sensitivity("posterior-comparison.jls")
 priors = [
-    e.prior_id => B.Experimental.NormalizedMGMFRMPrior(;
+    e.prior_id => B.Models.NormalizedMGMFRMPrior(;
         prior_model=e.evaluation.prior.prior_model,
         source_rater=e.evaluation.prior.source_rater,
         e.evaluation.prior.scales...,

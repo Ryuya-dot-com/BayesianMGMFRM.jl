@@ -207,9 +207,9 @@ fit or a passing diagnostic flag does not establish model validity or interval
 coverage. Select priors with [`prior_predictive_check`](@ref) before an analysis;
 use [`save_fit_cache`](@ref) and [`load_fit_cache`](@ref) to reuse a fit.
 
-GMFRM, multidimensional MFRM and MGMFRM require the documented
-route and its model-specific priors and restrictions; see
-[`BayesianMGMFRM.Experimental.fit`](@ref). Type `??fit` for all backend controls.
+Use `fit(spec)` for scalar rater-consistency GMFRM. For multidimensional MFRM
+and fixed-Q MGMFRM with the raw prior, see
+[`BayesianMGMFRM.Models.fit`](@ref). Type `??fit` for all backend controls.
 
 # Extended help
 
@@ -219,8 +219,8 @@ route and its model-specific priors and restrictions; see
         max_depth = 10, max_energy_error = 1000.0, metric = :diagonal,
         ad_backend = :ForwardDiff, init_jitter = 0.0, progress = false,
         cmdstan_path = nothing, cmdstan_cache_dir = nothing)
-    BayesianMGMFRM.Experimental.fit(spec; backend = :advancedhmc, ...)
-    BayesianMGMFRM.Experimental.fit(spec; backend = :cmdstan, ...)
+    BayesianMGMFRM.Models.fit(spec; backend = :advancedhmc, ...)
+    BayesianMGMFRM.Models.fit(spec; backend = :cmdstan, ...)
 
 Fit a Bayesian MFRM with rating-scale or partial-credit thresholds using the selected
 backend. `backend = :julia` uses a random-walk Metropolis kernel,
@@ -266,22 +266,19 @@ analytic target gradients are not consumed by Turing's model trace, and the
 ReverseDiff path is left to a future adapter after the Turing AD interface can
 support this wrapped target reliably.
 
-The `BayesianMGMFRM.Experimental` namespace is intentionally narrow. The
-legacy `experimental = true` keyword remains source-compatible. Both routes
-are accepted for
-the scalar source-aligned GMFRM configuration with `family = :gmfrm`,
-`dimensions = 1`, `thresholds = :partial_credit`, and
+For scalar GMFRM, call `fit(spec)` directly. The namespaced spelling and the
+legacy `experimental = true` keyword also work for the scalar configuration with `family = :gmfrm`,
+`dimensions = 1`, `thresholds = :partial_credit` or `:rating_scale`, and
 `discrimination = :rater`, returning [`GMFRMFit`](@ref),
 and for the fixed-Q confirmatory MGMFRM candidate with `family = :mgmfrm`,
 `dimensions >= 1`, `thresholds = :partial_credit`,
 `discrimination = :none`, and a fixed `q_matrix`, returning
 [`MGMFRMFit`](@ref). Both generalized surfaces require empty anchors and no
-fitted validation-bias/DFF terms. Multidimensional GMFRM, rating-scale
-generalized kernels, exploratory MGMFRM loadings, free latent correlations,
+fitted validation-bias/DFF terms. Multidimensional GMFRM, fixed-Q MGMFRM with shared steps, exploratory MGMFRM loadings, free latent correlations,
 non-rater GMFRM discrimination, non-default generic MGMFRM discrimination,
 and `MFRMPrior` priors for generalized raw-coordinate fits are rejected before
 compilation or cache lookup. Guarded generalized fits accept
-`BayesianMGMFRM.Experimental.GeneralizedPrior`; its scales apply only to raw
+`BayesianMGMFRM.Models.GeneralizedPrior`; its scales apply only to raw
 unconstrained coordinates.
 `chain_execution=:threads` enables bounded parallel chains for AdvancedHMC;
 `max_parallel_chains` defaults to `chains`. Threaded mode uses recorded independent
@@ -534,6 +531,16 @@ function _advancedhmc_metric(metric::Symbol, nparams::Int)
     throw(ArgumentError("metric must be :diagonal, :unit, or :dense"))
 end
 
+function _advancedhmc_metric(metric::Symbol, nparams::Int, inverse_mass)
+    isnothing(inverse_mass) && return _advancedhmc_metric(metric, nparams)
+    metric === :dense && inverse_mass isa Matrix{Float64} &&
+        size(inverse_mass) == (nparams, nparams) && all(isfinite, inverse_mass) &&
+        issymmetric(inverse_mass) ||
+        throw(ArgumentError("initial inverse mass must be a finite symmetric dense matrix in sampler coordinates"))
+    # The constructor checks positive definiteness. Each chain owns its metric.
+    return AdvancedHMC.DenseEuclideanMetric(copy(inverse_mass))
+end
+
 # Inspect the same stock adaptor used by the generalized runner; do not infer
 # metric learning merely from a requested diagonal/dense metric or warmup > 0.
 _advancedhmc_adaptor(metric, integrator, target_accept, warmup) = warmup > 0 ?
@@ -541,7 +548,7 @@ _advancedhmc_adaptor(metric, integrator, target_accept, warmup) = warmup > 0 ?
         AdvancedHMC.StepSizeAdaptor(Float64(target_accept), integrator)) :
     AdvancedHMC.NoAdaptation()
 
-function _advancedhmc_adaptation_plan(warmup::Int, metric::Symbol)
+function _advancedhmc_adaptation_plan(warmup::Int, metric::Symbol; supplied_metric=false)
     warmup >= 0 || throw(ArgumentError("warmup must be nonnegative"))
     m = _advancedhmc_metric(metric, 1)
     a = _advancedhmc_adaptor(m, AdvancedHMC.Leapfrog(.03), .8, warmup)
@@ -549,8 +556,9 @@ function _advancedhmc_adaptation_plan(warmup::Int, metric::Symbol)
         AdvancedHMC.Adaptation.initialize!(a, warmup)
     end
     updates = warmup > 0 && metric !== :unit ? copy(a.state.window_splits) : Int[]
+    initial_metric = supplied_metric ? "supplied" : "identity"
     warnings = metric !== :unit && isempty(updates) ?
-        ["No mass-matrix learning is scheduled; the initial identity metric is retained. A diagonal/dense request alone does not imply learned scales."] : String[]
+        ["No mass-matrix learning is scheduled; the initial $initial_metric metric is retained. A diagonal/dense request alone does not imply learned scales."] : String[]
     (; backend=:advancedhmc, version=string(Base.pkgversion(AdvancedHMC)), metric,
         warmup, step_size_adaptation=warmup>0, mass_matrix_adaptation=!isempty(updates),
         initial_buffer=warmup>0 ? a.init_buffer : nothing,
@@ -2036,6 +2044,7 @@ function _run_generalized_candidate_advancedhmc(
         chain_execution::Symbol = :serial,
         max_parallel_chains::Int = chains,
         _sampling_observer = nothing,
+        _initial_inverse_mass = nothing,
         _initial_transform = identity)
     _sampling_observer === nothing || _sampling_observer isa Function ||
         throw(ArgumentError("_sampling_observer must be a function or nothing"))
@@ -2079,8 +2088,12 @@ function _run_generalized_candidate_advancedhmc(
     )
 
     schedule = _sampling_chain_schedule(fit_rng, chains, chain_execution, max_parallel_chains)
+    if !isnothing(_initial_inverse_mass)
+        controls = merge(controls, (; initial_inverse_mass=copy(_initial_inverse_mass)))
+    end
     controls = merge(controls, schedule.metadata,
-        (; adaptation_plan=_advancedhmc_adaptation_plan(warmup, metric)))
+        (; adaptation_plan=_advancedhmc_adaptation_plan(warmup, metric;
+            supplied_metric=!isnothing(_initial_inverse_mass))))
     progress = _threaded_progress(progress, schedule.mode)
     observer_guard = ReentrantLock()
     _with_sampling_progress(progress, chains, warmup, ndraws) do
@@ -2099,7 +2112,7 @@ function _run_generalized_candidate_advancedhmc(
             gradient_target = _with_sampler_context(:advancedhmc, chain, :initialization) do
                 _logdensity_gradient_target(chain_target, chain_initial, ad_backend).target
             end
-            metric_object = _advancedhmc_metric(metric, nparams)
+            metric_object = _advancedhmc_metric(metric, nparams, get(controls, :initial_inverse_mass, nothing))
             hamiltonian = AdvancedHMC.Hamiltonian(
                 metric_object,
                 x -> LogDensityProblems.logdensity(gradient_target, x),
@@ -2682,13 +2695,14 @@ function _mgmfrm_guarded_local_fit_diagnostic_surface(
         prior = target.prior,
     )
 
+    regime = _explicit_mgmfrm_regime(target.design.spec, 2)
     return (;
         schema = "bayesianmgmfrm.mgmfrm_guarded_local_fit_sampler_diagnostics.v1",
         family = :mgmfrm,
         scope = :minimal_confirmatory_mgmfrm_candidate,
-        status = :guarded_local_fit,
+        status = regime.passed ? :domain_scoped : :guarded_local_fit,
         public_fit = true,
-        experimental_public = true,
+        experimental_public = !regime.passed,
         fit_ready = true,
         target = :_mgmfrm_guarded_local_fit_logdensity,
         density_space = :raw_unconstrained,
@@ -2796,7 +2810,7 @@ function _experimental_gmfrm_prior(prior)
         Symbol(nameof(typeof(prior))),
         :scalar_gmfrm_prior_likelihood_sensitivity_grid,
         "The scalar GMFRM fit accepts only " *
-        "BayesianMGMFRM.Experimental.GeneralizedPrior, which defines scales " *
+        "BayesianMGMFRM.Models.GeneralizedPrior, which defines scales " *
         "on raw unconstrained coordinates. Omit `prior` to use its default.",
     ))
 end
@@ -2910,7 +2924,7 @@ function _guarded_mgmfrm_prior(prior)
         :prior,
         Symbol(nameof(typeof(prior))),
         "The MGMFRM fit accepts only " *
-        "BayesianMGMFRM.Experimental.GeneralizedPrior, which defines scales " *
+        "BayesianMGMFRM.Models.GeneralizedPrior, which defines scales " *
         "on raw unconstrained coordinates. Omit `prior` to use its default.";
         next_gate = :mgmfrm_raw_prior_contract,
     ))
@@ -3035,6 +3049,7 @@ function fit(spec::FacetSpec; experimental::Bool = false, method::Union{Nothing,
         return FrequentistMFRM.fit(spec; method, kwargs...)
     end
     _reject_mfrm_fixed_q_fit(spec, "fit")
+    spec.family === :gmfrm && !experimental && return Models.fit(spec; kwargs...)
     experimental && return _fit_guarded_generalized(spec; kwargs...)
     return fit(getdesign(spec); kwargs...)
 end
@@ -3055,14 +3070,14 @@ function _fit_status_policy(fit::GMFRMFit)
         :gmfrm,
         fit.design.spec.estimation_status;
         public_fit = true,
-        experimental_public = true,
+        experimental_public = false,
         fit_ready = true,
         claim_scope = :guarded_scalar_rater_consistency_only,
     )
 end
 
 function _fit_status_policy(fit::MGMFRMFit)
-    return _status_policy_manifest(
+    policy = _status_policy_manifest(
         :mgmfrm,
         fit.design.spec.estimation_status;
         public_fit = true,
@@ -3070,6 +3085,9 @@ function _fit_status_policy(fit::MGMFRMFit)
         fit_ready = true,
         claim_scope = :fixed_q_confirmatory_only,
     )
+    _explicit_mgmfrm_regime(fit.design.spec, 2).passed || return policy
+    merge(policy, (;estimation_status=:domain_scoped, status_label=:domain_scoped,
+                    experimental_public=false, next_gate=:assess_fit_diagnostics))
 end
 
 function _fit_model_surface_audit(fit; view::Symbol)
@@ -3193,8 +3211,10 @@ function fit_metadata(fit::GMFRMFit; view::Symbol = :full)
         thresholds = fit.design.spec.thresholds,
         estimation_status = fit.design.spec.estimation_status,
         scope = :scalar_gmfrm_fit_ready_candidate,
+        logit_scale = _guarded_logit_scale(fit.design.spec),
+        step_owner = _gmfrm_step_owner(fit.design.spec),
         public_fit = true,
-        experimental_public = true,
+        experimental_public = false,
         status_policy = _fit_status_policy(fit),
         density_space = :raw_unconstrained,
         n_parameters = size(fit.draws, 2),
@@ -3226,10 +3246,10 @@ function fit_metadata(fit::GMFRMFit; view::Symbol = :full)
     )
     return view === :full ? metadata :
         _public_reader_payload(
-            merge(metadata, (estimation_status = :experimental,));
+            merge(metadata, (estimation_status = :supported,));
             schema = "bayesianmgmfrm.fit_metadata_public.v1",
             family = :gmfrm,
-            stability = :experimental,
+            stability = :stable,
         )
 end
 
@@ -3239,6 +3259,8 @@ function fit_metadata(fit::MGMFRMFit; view::Symbol = :full)
     identity = design_identity(fit.design)
     data = fit.design.spec.data
     diagnostic = fit.diagnostic_surface
+    policy = _fit_status_policy(fit)
+    tier = _public_fit_report_status(policy.status_label)
     metadata = (;
         n_observations = data.n,
         n_persons = length(data.person_levels),
@@ -3253,13 +3275,13 @@ function fit_metadata(fit::MGMFRMFit; view::Symbol = :full)
         dimension_labels = copy(fit.design.spec.dimension_labels),
         discrimination = fit.design.spec.discrimination,
         thresholds = fit.design.spec.thresholds,
-        estimation_status = fit.design.spec.estimation_status,
+        estimation_status = policy.estimation_status,
         scope = :minimal_confirmatory_mgmfrm_candidate,
         public_fit = true,
-        experimental_public = true,
+        experimental_public = tier === :experimental,
         fit_ready = true,
         guarded_local_fit = true,
-        status_policy = _fit_status_policy(fit),
+        status_policy = policy,
         density_space = :raw_unconstrained,
         n_parameters = size(fit.draws, 2),
         n_direct_parameters = size(fit.direct_draws, 2),
@@ -3292,9 +3314,9 @@ function fit_metadata(fit::MGMFRMFit; view::Symbol = :full)
     )
     return view === :full ? metadata :
         _public_reader_payload(
-            merge(metadata, (estimation_status = :experimental,));
+            merge(metadata, (;estimation_status=tier));
             schema = "bayesianmgmfrm.fit_metadata_public.v1",
             family = :mgmfrm,
-            stability = :experimental,
+            stability = tier,
         )
 end

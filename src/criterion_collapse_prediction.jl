@@ -123,7 +123,7 @@ end
 function _rater_count(logprobs,ids,k)
     mass=zeros(length(ids)+1);mass[1]=1.
     for (j,n) in enumerate(ids)
-        B.Experimental.RaterGroupEffects._count_update!(mass,exp(logprobs[n,k]),j)
+        B.Models.RaterGroupEffects._count_update!(mass,exp(logprobs[n,k]),j)
     end
     mass
 end

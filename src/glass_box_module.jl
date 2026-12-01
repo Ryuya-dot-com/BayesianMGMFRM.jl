@@ -7,7 +7,7 @@ researchers and advanced workflows.
 Load via `using BayesianMGMFRM.GlassBox` to bring target-density constructors,
 model contracts, basis descriptors, coordinate maps, non-centered reference
 bijections, triangular log-Jacobians, log-density components, analytical
-gradients, CmdStan data dictionaries, sampler controls, and the `MRCML`,
+gradients, Stan programs and CmdStan data dictionaries, sampler controls, and the `MRCML`,
 `StanAdapter`, `PortableHandoff`, and `ModelOperationMatrix` submodules into scope.
 """
 module GlassBox
@@ -42,6 +42,7 @@ const _GLASS_BOX_NAMES = (
     :reparameterize_draws,
     :reparameterize_point,
     :sampler_controls,
+    :stan_code,
     :stan_data,
     :to_ncp_reference,
 )

@@ -1,9 +1,8 @@
 # Test Fixtures
 
 Fixtures serve different purposes: exact numerical references, software-contract
-checks and records from particular research studies. Their presence in the
-repository does not establish general model calibration or authorize a new
-study. See [test selection](../README.md) and
+checks and records from particular research studies. Each reference applies to its stated model, inputs and numerical
+quantity. See [test selection](../README.md) and
 [contribution and reproduction guidance](../../docs/src/contributing.md).
 
 ## Scalar numerical references

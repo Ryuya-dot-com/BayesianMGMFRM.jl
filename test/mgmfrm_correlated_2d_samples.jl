@@ -101,7 +101,7 @@ end
             @test_throws ArgumentError B._mgmfrm_correlated_2d_posterior_mcse(result;parameter_space=space)
         end
         @test_throws ArgumentError B._mgmfrm_correlated_2d_posterior_mcse(result;probabilities=(1.1,))
-        @test_throws ArgumentError B.Experimental.fit(t)
+        @test_throws ArgumentError B.Models.fit(t)
     end
     t=target()
     degenerate=restore(synthetic_record(t;z=x->0.7))

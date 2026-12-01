@@ -170,7 +170,7 @@ Rhat <= 1.01, bulk/tail ESS >= 400, zero retained divergences, nonfinite densiti
 or maximum-depth hits, complete telemetry and each E-BFMI >= .30. Its scope is
 whole-fit diagnostics. Focal precision remains separately unassessed until you
 compare the reported MCSE to accuracy requirements in the units of your question.
-A failed gate remains visible; scientific acceptance is never automatic.
+The report identifies each failed diagnostic.
 
 `posterior_contrast` subtracts two exact model-parameter names within each saved
 draw before computing its interval, MCSE and event probabilities. Interpret the

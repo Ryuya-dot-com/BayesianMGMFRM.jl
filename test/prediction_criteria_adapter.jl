@@ -83,7 +83,7 @@ end
 @testset "All fit families share criterion semantics and preserve warnings" begin
     r=F.synthetic_record(F.target())
     fits=Any[reporting_fit(f; chains=2, ndraws=20, warmup=0) for f in (:mfrm,:gmfrm,:mgmfrm)]
-    append!(fits,[B.Experimental.CorrelatedMGMFRMFit(r; expected_identity=r.target_identity), normalized_fixture(r)])
+    append!(fits,[B.Models.CorrelatedMGMFRMFit(r; expected_identity=r.target_identity), normalized_fixture(r)])
     for fit in fits
         result=prediction_criteria(fit; options(fit)..., criteria=(:waic,:raw_loo,:hill_smoothed_loo))
         L=result.prediction.pointwise_loglikelihood

@@ -158,6 +158,8 @@ function _prepare_structured_mrcml(table, options)
     if !isnothing(calibration)
         isnothing(fixed_calibration) || throw(ArgumentError("choose fixed_calibration or calibration"))
         transfer, fixed_calibration = _joint_calibration(calibration,steps)
+        !is_bayesian && haskey(transfer,:source) &&
+            throw(ArgumentError("a posterior calibration supplies a Bayesian prior; two-stage MMLE requires source sampling covariance"))
     end
     calibration = isnothing(fixed_calibration) ? (;) : fixed_calibration
     calibration isa NamedTuple && all(k -> k in (:facets,:steps,:groups,:cells), keys(calibration)) ||

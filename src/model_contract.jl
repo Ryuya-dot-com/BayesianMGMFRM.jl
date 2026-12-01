@@ -128,6 +128,7 @@ function _current_spec_components(spec::FacetSpec)
         validation_bias_terms,
         anchors,
         estimation_status,
+        source_logit_scale = family === :gmfrm ? _guarded_logit_scale(spec) : nothing,
     )
     prior_blocks = _prior_rows(family, dimensions, discrimination)
     return (;

@@ -2,7 +2,7 @@ module MatchedDimensionPlanChecks
 using BayesianMGMFRM, Test
 using BayesianMGMFRM.Legacy
 include("../examples/matched_dimension_refit_plans.jl")
-const E=BayesianMGMFRM.Experimental
+const E=BayesianMGMFRM.Models
 
 @testset "Matched dimension plans preserve the comparison and refuse changed loading roles" begin
     cells=[(p,i,r) for p in 1:4 for i in 1:4 for r in 1:3 for occasion in 1:2]

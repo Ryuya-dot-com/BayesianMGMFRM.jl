@@ -1,7 +1,7 @@
 module ThreeIndicatorInputChecks
 using BayesianMGMFRM, Test
 using BayesianMGMFRM: JSON3, SHA
-const T=BayesianMGMFRM.Experimental.ThreeIndicator
+const T=BayesianMGMFRM.Models.ThreeIndicator
 const INPUT=joinpath(pkgdir(BayesianMGMFRM),"examples/data/three_indicator_165.json")
 object(x)=JSON3.read(JSON3.write(x))
 

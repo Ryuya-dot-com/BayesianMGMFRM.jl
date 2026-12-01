@@ -3,7 +3,7 @@ using BayesianMGMFRM.Legacy
 function check_fixed_q_cache(fit; directory = nothing)
     directory === nothing && return mktempdir(d -> check_fixed_q_cache(fit; directory = d))
     record = fit.record
-    correlated = fit isa B.Experimental.CorrelatedMFRMFit
+    correlated = fit isa B.Models.CorrelatedMFRMFit
     model = correlated ? :mfrm_fixed_q_correlated_2d : :mfrm_fixed_q
     label = Symbol(model, :_fit_artifact)
     path = joinpath(directory, "fit.jls")

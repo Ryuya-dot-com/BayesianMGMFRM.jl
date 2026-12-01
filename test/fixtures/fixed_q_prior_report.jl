@@ -3,11 +3,11 @@ using BayesianMGMFRM.Legacy
 function check_fixed_q_prior_report(fit; directory = nothing, render = false, view = :public)
     directory === nothing && return mktempdir(d -> check_fixed_q_prior_report(fit; directory = d, render, view))
     record = fit.record
-    correlated = fit isa B.Experimental.CorrelatedMFRMFit
+    correlated = fit isa B.Models.CorrelatedMFRMFit
     spec = correlated ? record.base_spec : record.spec
-    model = correlated ? B.Experimental.correlated(spec; lkj_eta = record.prior.correlation.lkj_eta) : spec
+    model = correlated ? B.Models.correlated(spec; lkj_eta = record.prior.correlation.lkj_eta) : spec
     prior = MFRMPrior(; (correlated ? record.prior.base.scales : record.prior.scales)...)
-    check = B.Experimental.prior_predictive_check(model; prior, ndraws = 19, rng = MersenneTwister(73))
+    check = B.Models.prior_predictive_check(model; prior, ndraws = 19, rng = MersenneTwister(73))
     options = (; include_prior_predictive = true, prior_predictive_ndraws = 19,
         prior_interval = 0.8, predictive_interval = 0.7, seed = 73, include_artifact = false)
     Random.seed!(890); next = rand(); Random.seed!(890)

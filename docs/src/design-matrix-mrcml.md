@@ -16,6 +16,12 @@ An LLTM can express task difficulty as a weighted sum of task features. For exam
 
 ## Inspect the structured design or supply arrays
 
+For a scalar MRCML specification, `design_summary(model).observations_per_pattern`
+gives the average number of ratings sharing one compiled category design.
+For example, 720 ratings with 24 patterns reuse each design 30 times on average.
+Each rating still contributes its observed score and its own writer's ability
+to the likelihood.
+
 Given `model` from [the linked group example](equating-and-populations.md), identify the rows for the first observed rating and their fixed offsets:
 
 ```julia

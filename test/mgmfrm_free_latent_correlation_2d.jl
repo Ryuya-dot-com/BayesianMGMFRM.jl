@@ -99,7 +99,7 @@ function _free_correlation_incomplete_person_data()
 end
 
 @testset "experimental MGMFRM 2D free latent correlation" begin
-    experimental = BayesianMGMFRM.Experimental
+    experimental = BayesianMGMFRM.Models
     data = _free_correlation_test_data()
     spec = mfrm_spec(
         data;

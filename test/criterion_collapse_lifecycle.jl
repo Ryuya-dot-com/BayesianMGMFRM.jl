@@ -4,7 +4,7 @@ using BayesianMGMFRM.GlassBox
 using BayesianMGMFRM.Legacy
 const B = BayesianMGMFRM
 const L = B.LogDensityProblems
-const C = B.Experimental.CriterionCollapse
+const C = B.Models.CriterionCollapse
 include("fixtures/experimental_diagnostic_record.jl")
 
 function enumerate_lik(t, q, ns; ordinary = false)

@@ -50,7 +50,7 @@ end
     for correlated in (false,true), R in (2,3,5), K in (2,4),
             matching in (:mean_contrast_variance,:free_rater_marginal_sd)
         spec = specification(R,K)
-        model = correlated ? B.Experimental.correlated(spec;lkj_eta=3) : spec
+        model = correlated ? B.Models.correlated(spec;lkj_eta=3) : spec
         comparison = B._mfrm_rater_prior_comparison(model;prior=PRIOR,matching,seed=91,ndraws=31)
         old, new = comparison.independent_free, comparison.exchangeable
         @test comparison.matching === matching

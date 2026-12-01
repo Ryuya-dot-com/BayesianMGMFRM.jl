@@ -172,8 +172,20 @@ function _cmdstan_run(command::Cmd, stage::Symbol; show_output::Bool = false)
     end
 end
 
+function _check_cmdstan_mfrm_design(design::FacetDesign)
+    _check_fit_supported_mfrm(design, "CmdStan MFRM")
+    # The bundled Stan program fixes the first item and rater to zero.
+    if !isempty(design.spec.anchors)
+        fixed = _stable_hard_anchor_map(design)
+        all(block -> all(pair -> first(pair) == 1 && iszero(last(pair)), block),
+            values(fixed)) || throw(ArgumentError(
+            "The reference-coded MFRM Stan program requires the first item and rater as zero anchors. Use the Julia backend for other hard anchors."))
+    end
+    return nothing
+end
+
 function _cmdstan_mfrm_data(design::FacetDesign, prior::MFRMPrior)
-    _check_fit_supported_mfrm(design, "CmdStan data encoding")
+    _check_cmdstan_mfrm_design(design)
     data = design.spec.data
     J = length(data.person_levels)
     R = length(data.rater_levels)
@@ -220,7 +232,8 @@ function _cmdstan_gmfrm_data(
     I = length(data.item_levels)
     K = length(data.category_levels)
     free_steps = K - 2
-    expected_parameters = J + R + 2 * (I - 1) + R + R * free_steps
+    step_groups = _gmfrm_step_groups(design.spec)
+    expected_parameters = J + R + 2 * (I - 1) + R + step_groups * free_steps
     expected_parameters == target.blueprint.n_parameters ||
         throw(CmdStanError(
             :data_encode,
@@ -240,6 +253,8 @@ function _cmdstan_gmfrm_data(
         N = data.n,
         P = expected_parameters,
         free_steps,
+        step_groups,
+        logit_scale = _guarded_logit_scale(design.spec),
         PersonID = copy(data.person),
         RaterID = copy(data.rater),
         ItemID = copy(data.item),

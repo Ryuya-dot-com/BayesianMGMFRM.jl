@@ -13,7 +13,7 @@ Use the common K-fold refit API for heldout prediction on a declared split.
 """
 function matched_slope_workflow(spec; prior, output_dir::AbstractString,
         ndraws::Int, warmup::Int, chains::Int, seed::Int)
-    E=BayesianMGMFRM.Experimental
+    E=BayesianMGMFRM.Models
     policies=(:fixed_one,:estimated_positive)
     models=[E.slope_restriction(spec;item_slopes=p,rater_consistency=:fixed_one) for p in policies]
     foreach(m->E.surface_contract(m;prior),models)

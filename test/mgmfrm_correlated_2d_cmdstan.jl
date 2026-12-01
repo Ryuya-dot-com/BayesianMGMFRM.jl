@@ -94,8 +94,8 @@ end
         for bad in (zeros(n-1),zeros(n+1),fill(NaN,n),fill(Inf,n))
             @test_throws ArgumentError B._cmdstan_generalized_initial(t,bad)
         end
-        @test_throws ArgumentError B.Experimental.fit(t)
-        @test !B.Experimental.free_latent_correlation_2d_contract().fit_enabled
+        @test_throws ArgumentError B.Models.fit(t)
+        @test !B.Models.free_latent_correlation_2d_contract().fit_enabled
         # Named-column parsing must bind z and reject wrong pointwise/prior values.
         x=[0.1sin(i) for i in 1:n];x[end]=0.4
         ref=equation(t,x)

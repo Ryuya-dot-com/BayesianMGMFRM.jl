@@ -42,7 +42,7 @@ include(joinpath(@__DIR__, "..", "scripts", "run_cmdstan_recovery_pilot.jl"))
             @test all(isfinite, case.direct_truth)
             fitted_design = family === :mfrm ?
                 BayesianMGMFRM.getdesign(case.spec) :
-                BayesianMGMFRM.Experimental.preview(case.spec)
+                BayesianMGMFRM.Models.preview(case.spec)
             @test length(case.direct_truth) ==
                 length(fitted_design.parameter_names)
         end

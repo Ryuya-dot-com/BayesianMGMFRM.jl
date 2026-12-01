@@ -263,9 +263,9 @@ end
             @test B.LogDensityProblems.logdensity(restored, x) == B.LogDensityProblems.logdensity(target, x)
         end
         # Raw and complete normalized targets cannot enter the same fit/cache path.
-        @test_throws ArgumentError B.Experimental.fit(target.base.design.spec;
+        @test_throws ArgumentError B.Models.fit(target.base.design.spec;
             prior = target, ndraws = 1, warmup = 0)
-        @test_throws ArgumentError B.Experimental.fit_cache_key(target.base.design.spec;
+        @test_throws ArgumentError B.Models.fit_cache_key(target.base.design.spec;
             prior = record, seed = 23)
         @test_throws ArgumentError B._MGMFRMNormalizedPriorLogDensity(target.base.design.spec,
             merge(record, (; scales = merge(record.scales, (; step_sd = 2.3)))); expected_identity = identity)

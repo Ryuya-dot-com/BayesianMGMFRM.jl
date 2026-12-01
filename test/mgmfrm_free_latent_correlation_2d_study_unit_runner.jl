@@ -79,7 +79,7 @@ end
 
 @testset "free-correlation v2 pre-execution single-unit archive runner" begin
     runner = FreeCorrelationStudyUnitRunnerForTest
-    plan = BayesianMGMFRM.Experimental.
+    plan = BayesianMGMFRM.Models.
         free_latent_correlation_2d_study_plan()
     unit = first(plan.units)
 

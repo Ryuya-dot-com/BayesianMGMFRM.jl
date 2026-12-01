@@ -3,7 +3,7 @@ module AssociationKernel
 using BayesianMGMFRM, LinearAlgebra
 import LogDensityProblems as L
 const B=BayesianMGMFRM
-const S=B.Experimental.JointRatings.S
+const S=B.Models.JointRatings.S
 
 struct Target{T}
     base::T
@@ -45,8 +45,22 @@ function category_logits!(a,t,v,n,c)
     return a
 end
 
-"""Exact joint log likelihood and logit scores, including either singleton margin.
-P is overwritten by the normalized joint table; da/db are derivatives wrt a/b.
+function observed_margin!(scores, logits)
+    # The observed margin can be far below the highest cell in the joint table.
+    shift = maximum(logits)
+    mass = zero(shift)
+    for k in eachindex(logits)
+        w = exp(logits[k] - shift)
+        mass += w
+        isnothing(scores) || (scores[k] = w)
+    end
+    isnothing(scores) || (scores ./= mass)
+    return shift, mass
+end
+
+"""Exact joint log likelihood, including either singleton margin.
+When da and db are supplied, write their logit scores and the normalized table P.
+Pass nothing for both to compute only the observed log likelihood.
 """
 function pair_terms!(P,da,db,a,b,lambda,ya,yb)
     K=length(a);center=(K-1)/2
@@ -54,37 +68,63 @@ function pair_terms!(P,da,db,a,b,lambda,ya,yb)
     for j in 1:K,i in 1:K;P[i,j]=a[i]+b[j]+lambda*(i-1-center)*(j-1-center);end
     all(isfinite,P) || return (-oftype(lambda,Inf),oftype(lambda,NaN))
     m=maximum(P)
-    fill!(da,0);fill!(db,0);dlambda=zero(m)
+    scores = !isnothing(da)
+    if scores
+        fill!(da,0);fill!(db,0)
+    end
+    dlambda=zero(m)
     if ya>=0 && yb>=0
         mobs=P[ya+1,yb+1];zobs=one(m)
-        da[ya+1]=one(m);db[yb+1]=one(m)
-        dlambda=(ya-center)*(yb-center)
+        if scores
+            da[ya+1]=one(m);db[yb+1]=one(m)
+            dlambda=(ya-center)*(yb-center)
+        end
     elseif ya<0
-        # A separate margin shift preserves rare observations even when joint masses underflow.
-        j=yb+1;mobs=maximum(view(P,:,j));zobs=zero(m)
-        for i in 1:K;da[i]=exp(P[i,j]-mobs);zobs+=da[i];end
-        for i in 1:K
-            da[i]/=zobs;dlambda+=da[i]*(i-1-center)*(yb-center)
+        j=yb+1
+        mobs,zobs=observed_margin!(da,view(P,:,j))
+        if scores
+            for i in 1:K;dlambda+=da[i]*(i-1-center)*(yb-center);end
+            db[j]=one(m)
         end
-        db[j]=one(m)
     else
-        i=ya+1;mobs=maximum(view(P,i,:));zobs=zero(m)
-        for j in 1:K;db[j]=exp(P[i,j]-mobs);zobs+=db[j];end
-        for j in 1:K
-            db[j]/=zobs;dlambda+=db[j]*(ya-center)*(j-1-center)
+        i=ya+1
+        mobs,zobs=observed_margin!(db,view(P,i,:))
+        if scores
+            for j in 1:K;dlambda+=db[j]*(ya-center)*(j-1-center);end
+            da[i]=one(m)
         end
-        da[i]=one(m)
     end
     z=zero(m)
-    for j in 1:K,i in 1:K
-        p=exp(P[i,j]-m);P[i,j]=p;z+=p
+    for k in eachindex(P)
+        p=exp(P[k]-m);z+=p
+        scores && (P[k]=p)
     end
+    lp=mobs-m+log(zobs)-log(z)
+    scores || return (lp,dlambda)
     for j in 1:K,i in 1:K
         p=P[i,j]/z;P[i,j]=p
         da[i]-=p;db[j]-=p
         dlambda-=p*(i-1-center)*(j-1-center)
     end
-    return (mobs-m+log(zobs)-log(z),dlambda)
+    return (lp,dlambda)
+end
+
+# Specialize the event loop on the realized coordinate arrays for both callers.
+function event_loglikelihood(t, v, pointwise=nothing)
+    K = t.base.sizes[5]
+    Z = eltype(v.theta)
+    a = Vector{Z}(undef,K)
+    b = similar(a)
+    joint = Matrix{Z}(undef,K,K)
+    total = zero(Z)
+    for (idx,(n,ya,yb)) in enumerate(t.events)
+        category_logits!(a,t,v,n,1)
+        category_logits!(b,t,v,n,2)
+        lp,_ = pair_terms!(joint,nothing,nothing,a,b,v.lambda,ya,yb)
+        total += lp
+        isnothing(pointwise) || (pointwise[idx] = lp)
+    end
+    return total
 end
 
 function evaluate(t,q,with_gradient)
@@ -102,11 +142,16 @@ end
 function score_coordinates(t,q,v,prior,with_gradient)
     base=t.base;P,T,R,O,K,G,F=base.sizes;ix=base.indices;b=base.blocks
     N=L.dimension(base);Z=eltype(v.theta)
+    if !with_gradient
+        value = prior + event_loglikelihood(t,v)
+        isfinite(value) || return (-Z(Inf),fill(Z(NaN),length(q)))
+        return value,zeros(Z,length(q))
+    end
     grad=zeros(Z,length(q));person=zeros(Z,2,P);task=zeros(Z,2,T)
     rater=zeros(Z,R,2);response=zeros(Z,2,O);steps=zeros(Z,K-1,G)
     a=zeros(Z,K);bb=similar(a);da=similar(a);db=similar(a);joint=zeros(Z,K,K)
     total=zero(Z)
-    function accumulate!(n,c,du,logits)
+    function accumulate!(n,c,du)
         p=ix.person[n];w=ix.task[n];r=ix.rater[n];o=ix.response_id[n];g=ix.threshold_group[c]
         rawscore=sum((k-1)*du[k] for k in 2:K)
         score=v.gamma[r,c]*rawscore
@@ -114,18 +159,15 @@ function score_coordinates(t,q,v,prior,with_gradient)
         tail=zero(Z)
         for k in K:-1:2;tail+=du[k];steps[k-1,g]-=v.gamma[r,c]*tail;end
     end
-        for (n,ya,yb) in t.events
-            category_logits!(a,t,v,n,1);category_logits!(bb,t,v,n,2)
-            lp,dlambda=pair_terms!(joint,da,db,a,bb,v.lambda,ya,yb)
-            total+=lp
-            if with_gradient
-                grad[end]+=dlambda
-                accumulate!(n,1,da,a);accumulate!(n,2,db,bb)
-            end
-        end
+    for (n,ya,yb) in t.events
+        category_logits!(a,t,v,n,1);category_logits!(bb,t,v,n,2)
+        lp,dlambda=pair_terms!(joint,da,db,a,bb,v.lambda,ya,yb)
+        total+=lp
+        grad[end]+=dlambda
+        accumulate!(n,1,da);accumulate!(n,2,db)
+    end
     value=prior+total
     isfinite(value) || return (-Z(Inf),fill(Z(NaN),length(q)))
-    with_gradient || return (value,grad)
     for i in eachindex(base.mean);grad[i]=-(q[i]-base.mean[i])/base.sd[i]^2;end
     for i in N+1:length(q);grad[i]-=q[i]/extra_sd(t)^2;end
     grad[b.task].+=vec(task)

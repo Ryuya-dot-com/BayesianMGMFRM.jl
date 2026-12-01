@@ -1,7 +1,7 @@
 using Random, Statistics, Serialization, JSON3
 
-"""Scope of the opt-in `Experimental.Correlated3D` workflow; no scientific default."""
-contract()=(;status=:experimental,dimensions=3,q=:fixed_pure,person_mean=:population_zero,
+"""Scope of the opt-in `Models.Correlated3D` workflow; no scientific default."""
+contract()=(;status=:domain_scoped,dimensions=3,q=:fixed_pure,person_mean=:population_zero,
     person_sd=:fixed_one,slopes=:item_and_rater,threshold_owner=:item,
     prior=:explicit_normalized_exchangeable,lkj_eta=:explicit_fixed_positive,
     coordinates=:centered_abilities_and_rowwise_partial_fisher_z,
@@ -86,7 +86,7 @@ function B._check_source_fixture_raw_vector(t::Union{Target,SamplingTarget},q::A
     length(q)==L.dimension(t) && all(isfinite,q) || throw(ArgumentError("invalid parameter vector"))
     nothing
 end
-source_signature()=B.Experimental.JointRatings.OrdinalAssociation.source_signature()
+source_signature()=B.Models.JointRatings.OrdinalAssociation.source_signature()
 const SAMPLE_SCHEMA="bayesianmgmfrm.correlated_3d_samples.v1"
 
 function model_draws(t,draws)
@@ -177,7 +177,8 @@ function summaries(values,names,chains,interval;fixed=Set{String}())
         mcse=B._posterior_mcse_rows(values,names,chains;probabilities=(lo,.5,hi),parameter_space=:model,
             structurally_fixed_parameters=fixed),interval_method=:equal_tailed)
 end
-envelope(r,operation,result)=(;schema="bayesianmgmfrm.correlated_3d_report.v1",operation,api=contract(),
+envelope(r,operation,result)=(;schema="bayesianmgmfrm.correlated_3d_report.v1",operation,
+    api=merge(contract(), (;status=B._explicit_mgmfrm_regime(r.spec, 3).status)),
     target=deepcopy(r.target),source_sample_content_hash=r.content_hash,warnings=copy(r.warnings),result)
 
 """
@@ -228,6 +229,6 @@ end
 """Write a portable JSON report without overwrite. Reports are not replayable sample records."""
 function save_report(path::AbstractString,r)
     (ispath(path)||islink(path)) && throw(ArgumentError("preserve existing report"))
-    open(path,"w") do io;JSON3.write(io,B.Experimental.JointRatings.W.jsonsafe(r));end
+    open(path,"w") do io;JSON3.write(io,B.Models.JointRatings.W.jsonsafe(r));end
     path
 end

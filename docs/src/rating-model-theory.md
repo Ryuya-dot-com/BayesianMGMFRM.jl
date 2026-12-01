@@ -2,8 +2,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 A rating model assigns a probability to each possible score. Its parameters
 describe how those probabilities change with the person, item and rater.
@@ -116,17 +115,20 @@ The implemented scalar GMFRM uses the adjacent log odds
 
 ```math
 \log\frac{P(Y_{pir}=k)}{P(Y_{pir}=k-1)}
-=a_i c_r(\theta_p-b_i-s_r-d_{rk}),
+=L a_i c_r(\theta_p-b_i-s_r-d_{rk}),
 \qquad a_i>0,\ c_r>0.
 ```
 
+The default is ``L=1`` (2020 printed Eq. 9). Select `source_logit_scale=1.7` to use the Appendix convention.
 Here ``a_i`` is item discrimination and ``c_r`` is rater consistency. Increasing
 their product multiplies all category log weights, concentrating probability
 on the most favored category or tied categories. It does not always move
 probability toward the highest score. Severity shifts where the distribution
 lies; consistency changes its concentration. Consistency is not a reliability
 coefficient, agreement percentage, or accuracy against an external standard.
-The steps ``d_{rk}`` belong to the rater in this scalar model.
+The default gives each rater a step vector ``d_{rk}``. Choosing
+`thresholds=:rating_scale` estimates one common ``d_k`` across raters and items.
+The multiplier and step structure can be selected independently.
 
 The implemented MGMFRM instead uses
 
@@ -138,7 +140,7 @@ The implemented MGMFRM instead uses
 There are ``D`` named abilities for each person. A zero in Q fixes the corresponding
 ``a_{id}`` to zero; an active entry permits a positive loading. The steps now
 belong to the item. The factor 1.7 is part of this implementation's source
-equation; scalar GMFRM above and fixed-coefficient MFRM use unit scaling.
+equation. Fixed-coefficient MFRM uses unit scaling.
 Item loadings in MGMFRM multiply abilities inside the sum, whereas scalar
 GMFRM discrimination multiplies the whole bracket. Thus raw parameter values
 cannot be compared across these families as though their units and priors were identical.

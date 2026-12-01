@@ -434,7 +434,7 @@ function _free_correlation_study_bigfloat_symmetry_oracle(
 end
 
 @testset "quarantined replicated free-correlation study ledger" begin
-    experimental = BayesianMGMFRM.Experimental
+    experimental = BayesianMGMFRM.Models
     plan = experimental.free_latent_correlation_2d_study_plan()
     replay = experimental.free_latent_correlation_2d_study_plan()
 

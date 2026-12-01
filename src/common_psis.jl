@@ -45,7 +45,7 @@ function psis_loo(loglik::AbstractMatrix; chain_ids=nothing, r_eff=nothing,
     elpd=zeros(N); lppd=zeros(N); khat=zeros(N); ess=zeros(N); tails=zeros(Int,N)
     fallback = Int[]
     # Reuse the existing reference-checked kernel without changing specialized paths.
-    kernel = Experimental.StarAssociation
+    kernel = Models.StarAssociation
     for j in 1:N
         col = Float64.(view(loglik,:,j))
         if chain_ids !== nothing

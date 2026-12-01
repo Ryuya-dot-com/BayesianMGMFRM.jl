@@ -32,7 +32,7 @@ function reference_check(directory, name, r; supplied=false)
         else
             @test stat.pointwise.pareto_k[j] ≈ Float64(r.pareto_k[j]) atol=1e-8 rtol=0
         end
-        ps=B.Experimental.StarAssociation._psis_smooth_log_ratios(-ll[:,j];r_eff=stat.pointwise.r_eff[j])
+        ps=B.Models.StarAssociation._psis_smooth_log_ratios(-ll[:,j];r_eff=stat.pointwise.r_eff[j])
         @test ps.norm_log_weights ≈ weights[:,j] atol=1e-8 rtol=0
     end
     @test stat.relative_efficiency_unavailable == Int.(vec(r.fallback))
@@ -68,7 +68,7 @@ end
 @testset "Same standard estimator across fitted, named criteria and comparisons" begin
     record=F.synthetic_record(F.target())
     fits=Any[reporting_fit(k;ndraws=20,chains=2) for k in (:mfrm,:gmfrm,:mgmfrm)]
-    append!(fits,[normalized_fixture(record),B.Experimental.CorrelatedMGMFRMFit(record;expected_identity=record.target_identity)])
+    append!(fits,[normalized_fixture(record),B.Models.CorrelatedMGMFRMFit(record;expected_identity=record.target_identity)])
     append!(fits,[prediction_fixed_fixture(k).fit for k in (:fixed,:correlated,:exchangeable,:exchangeable_correlated)])
     for fit in fits
         n=B.PredictionObservationAdapter._fit_data(fit).n

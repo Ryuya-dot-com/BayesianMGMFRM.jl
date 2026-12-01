@@ -4,13 +4,13 @@
 # components, analytical gradients, Stan data dictionaries, and sampler controls
 # for methodological verification and cross-engine reproduction.
 
-const _TIC = Experimental.ThreeIndicator.Concurrent
+const _TIC = Models.ThreeIndicator.Concurrent
 
 """
-    getdesign(input::Experimental.ThreeIndicator.ConcurrentInput; prior, interaction=:none)
+    getdesign(input::Models.ThreeIndicator.ConcurrentInput; prior, interaction=:none)
 
 Build the concurrent 9/9/2 mathematical target. Declare `prior=:reference`,
-`:steps`, `:combined`, or an explicit `Experimental.ThreeIndicator.ConcurrentPrior`, and listener×word `interaction=:none`, `:diagonal` or
+`:steps`, `:combined`, or an explicit `Models.ThreeIndicator.ConcurrentPrior`, and listener×word `interaction=:none`, `:diagonal` or
 `:full`. Covariance convolution preserves the original hierarchical priors.
 Use `initial_params`, `coordinates`, `logprior`, `loglikelihood`, `logposterior`,
 `pointwise_loglikelihood` and `logdensity_and_gradient` for inspection.
@@ -54,14 +54,14 @@ design_summary(t::_TIC.Target) = (;events=t.data.N,listeners=t.data.R,words=t.da
     recordings=t.data.J,cohorts=3,predictors=24,fixed_design_rank=27,free_parameters=t.size,
     categories=(9,9,2),interaction=t.interaction,source_rows=copy(t.data.source_rows),scientific_acceptance=false)
 function parameter_names(t::_TIC.Target; scale::Symbol = :raw)
-    scale === :raw && return Experimental.ThreeIndicator.ConcurrentWorkflow.raw_names(t)
-    scale === :model && return Experimental.ThreeIndicator.ConcurrentWorkflow.model_values(t, _TIC.initial(t)).names
+    scale === :raw && return Models.ThreeIndicator.ConcurrentWorkflow.raw_names(t)
+    scale === :model && return Models.ThreeIndicator.ConcurrentWorkflow.model_values(t, _TIC.initial(t)).names
     throw(ArgumentError("scale must be :raw or :model"))
 end
 _save_report(path::AbstractString,t::_TIC.Target) = _TIC.save_model(path,t)
 
 """
-    event_probabilities(target::Experimental.ThreeIndicator.ConcurrentTarget, q;
+    event_probabilities(target::Models.ThreeIndicator.ConcurrentTarget, q;
         panel=:observed, rows=nothing)
 
 Evaluate all 9/9/2 category probabilities at one finite parameter point.
@@ -73,10 +73,10 @@ row overrides are unsupported. These are computed fixed-point reports, with
 no posterior intervals or MCSE. Save/reopen with `save_report` / `load_report`.
 """
 event_probabilities(t::_TIC.Target,q::AbstractVector{<:Real};kwargs...) =
-    Experimental.ThreeIndicator.ConcurrentReports.probabilities(t,q;kwargs...)
+    Models.ThreeIndicator.ConcurrentReports.probabilities(t,q;kwargs...)
 
 """
-    contrast(target::Experimental.ThreeIndicator.ConcurrentTarget, q)
+    contrast(target::Models.ThreeIndicator.ConcurrentTarget, q)
 
 Evaluate the source's eight signed preliminary-row probability contrasts at
 the same parameter point on both sides. Additional-study rows have zero weight.
@@ -87,7 +87,7 @@ The input must retain the balanced preliminary 100-trial/five-condition protocol
 No posterior interval, MCSE or empirical qualification is supplied.
 """
 contrast(t::_TIC.Target,q::AbstractVector{<:Real}) =
-    Experimental.ThreeIndicator.ConcurrentReports.contrasts(t,q)
+    Models.ThreeIndicator.ConcurrentReports.contrasts(t,q)
 
 
 """
@@ -99,8 +99,8 @@ contract for a model specification, compiled design, density target, or fitted r
 contract(m::_SA_MOD.StarModel) = _SA_MOD.contract()
 contract(res::_SA_MOD.StarResult) = _SA_MOD.contract()
 contract(t::_C3D_MOD.Target) = _C3D_MOD.contract(t)
-contract(t::_JR_MOD.S.Target) = _JR_MOD.contract()
-contract(t::_OA_MOD.Target) = _OA_MOD.contract()
+contract(t::_JR_MOD.S.Target) = _JR_MOD.contract(t)
+contract(t::_OA_MOD.Target) = _OA_MOD.contract(t)
 contract(t::_RGE_MOD.Target) = _RGE_MOD.contract()
 contract(t::_RII_MOD.Target) = _RII_MOD.contract()
 contract(t::_CC_MOD.Target) = _CC_MOD.contract()
@@ -506,7 +506,7 @@ end
 
 """Inspect criterion-collapse held-out conditional densities and proposal ratios;
 requires `unit=:performance_rater`. Columns do not factorize the fitted likelihood.
-See `Experimental.CriterionCollapse.pointwise_loglikelihood` for conditioning.
+See `Models.CriterionCollapse.pointwise_loglikelihood` for conditioning.
 """
 function pointwise_loglikelihood(r::NamedTuple;kwargs...)
     _sample_schema_symbol(r)===:criterion_collapse || throw(ArgumentError("this result has no held-out conditional-density adapter"))
@@ -514,11 +514,11 @@ function pointwise_loglikelihood(r::NamedTuple;kwargs...)
 end
 
 
-const _TICW=Experimental.ThreeIndicator.ConcurrentWorkflow
+const _TICW=Models.ThreeIndicator.ConcurrentWorkflow
 """
-    prepare_fit(target::Experimental.ThreeIndicator.ConcurrentTarget;
+    prepare_fit(target::Models.ThreeIndicator.ConcurrentTarget;
                 ndraws, warmup, seed, chains=4, kwargs...)
-    fit(target::Experimental.ThreeIndicator.ConcurrentTarget;
+    fit(target::Models.ThreeIndicator.ConcurrentTarget;
         directory, ndraws, warmup, seed, chains=4, kwargs...)
 
 Prepare without sampling, or run analytic-gradient NUTS in a new directory.
@@ -578,8 +578,8 @@ qualify(f::_TICW.Fit)=_TICW.qualify(f)
 posterior_summary(f::_TICW.Fit;kwargs...)=_TICW.summary(f;kwargs...)
 posterior_mcse(f::_TICW.Fit;kwargs...)=_TICW.mcse(f;kwargs...)
 """
-    contrast(fit::Experimental.ThreeIndicator.ConcurrentWorkflow.Fit; interval=.95)
-    event_probabilities(fit::Experimental.ThreeIndicator.ConcurrentWorkflow.Fit;
+    contrast(fit::Models.ThreeIndicator.ConcurrentWorkflow.Fit; interval=.95)
+    event_probabilities(fit::Models.ThreeIndicator.ConcurrentWorkflow.Fit;
                         panel=:observed, rows=nothing, interval=.95)
 
 Evaluate the original eight contrasts, explicit existing observed rows, or the

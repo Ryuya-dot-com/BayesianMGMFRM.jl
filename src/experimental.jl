@@ -1,30 +1,33 @@
 """
-    BayesianMGMFRM.Experimental
+    BayesianMGMFRM.Models
 
-Compatibility namespace for multidimensional MFRM and generalized models.
-Each constructor declares its supported model structure and operations.
+Namespace for generalized, multidimensional, correlated and multi-criterion
+rating models. Membership in this module does not state a support tier: each
+route reports its own status through `surface_contract`, `contract` and
+`validate_design`. The former name `BayesianMGMFRM.Experimental` remains an
+alias of this module for source and saved-result compatibility.
 
-Use [`BayesianMGMFRM.Experimental.preview`](@ref),
-[`BayesianMGMFRM.Experimental.prior_predictive_check`](@ref),
-[`BayesianMGMFRM.Experimental.fit`](@ref), and
-[`BayesianMGMFRM.Experimental.cached_fit`](@ref) instead of adding
+Use [`BayesianMGMFRM.Models.preview`](@ref),
+[`BayesianMGMFRM.Models.prior_predictive_check`](@ref),
+[`BayesianMGMFRM.Models.fit`](@ref), and
+[`BayesianMGMFRM.Models.cached_fit`](@ref) instead of adding
 `experimental = true` to the stable entry points. The legacy keyword remains
 available for source compatibility for GMFRM/MGMFRM. Fixed-coefficient
-multidimensional MFRM uses `Experimental.fit` and manual
+multidimensional MFRM uses `Models.fit` and manual
 `save_fit_cache`/`load_fit_cache`, and both prior-predictive entries; preview and automatic cache
 entries in this namespace still accept only GMFRM/MGMFRM.
 
 The narrower
-[`BayesianMGMFRM.Experimental.free_latent_correlation_2d_candidate`](@ref)
+[`BayesianMGMFRM.Models.free_latent_correlation_2d_candidate`](@ref)
 entry point exposes a density-and-gradient target only. It has no fit result or
 cache path through that density-only entry. Use `correlated(spec)` with an
 explicit `GeneralizedPrior` for the separate, limited correlated MGMFRM fitting
 and manual-cache workflow. The density target's companion functions expose the transformed
 correlation state and finite-difference gradient checks. Inspect
-[`BayesianMGMFRM.Experimental.surface_contract`](@ref) for the exact accepted
+[`BayesianMGMFRM.Models.surface_contract`](@ref) for the exact accepted
 configurations and constraints.
 """
-module Experimental
+module Models
 
 const _PACKAGE = parentmodule(@__MODULE__)
 const _FacetSpec = getfield(_PACKAGE, :FacetSpec)
@@ -43,7 +46,7 @@ const MGMFRMFit = getfield(_PACKAGE, :MGMFRMFit)
 
 """
 Result of fixed-coefficient multidimensional MFRM fitting.
-Use `Experimental.fit(spec)` to estimate and `save_fit_cache`/`load_fit_cache`
+Use `Models.fit(spec)` to estimate and `save_fit_cache`/`load_fit_cache`
 to save and reopen a result.
 """
 const MultidimensionalMFRMFit = getfield(_PACKAGE, :MultidimensionalMFRMFit)
@@ -108,7 +111,7 @@ support, not recovery/SBC or scientific acceptance of any application prior.
 const MeanProfilePrior = getfield(_PACKAGE, :_MGMFRMMeanProfilePrior)
 
 """
-Result of `Experimental.fit(spec; prior=NormalizedMGMFRMPrior(...))`.
+Result of `Models.fit(spec; prior=NormalizedMGMFRMPrior(...))`.
 Also represents `slope_restriction` fits; inspect `fit_metadata` for the saved
 coefficient policy. Supports summaries, MCSE, diagnostics, existing-row prediction, manual fit
 caches, reports and optional figures. Its saved prior retains distribution,
@@ -117,7 +120,7 @@ kernel scales and the source rater identity. Scientific acceptance is separate.
 const NormalizedMGMFRMFit = getfield(_PACKAGE, :_NormalizedMGMFRMFit)
 
 """
-    BayesianMGMFRM.Experimental.ScaleIdentifiedMGMFRM
+    BayesianMGMFRM.Models.ScaleIdentifiedMGMFRM
 
 Module implementing multiplicative scale-identified fixed-Q MGMFRM targets,
 priors, exact analytical reverse-mode gradients, and matched Stan source/data
@@ -159,7 +162,7 @@ const ScaleIdentifiedMGMFRMTarget = ScaleIdentifiedMGMFRM.Target
 
 """
 Fitted posterior result returned by `fit(target)` or
-`Experimental.fit(spec; prior = ScaleIdentifiedMGMFRMPrior(...))`. Exposes
+`Models.fit(spec; prior = ScaleIdentifiedMGMFRMPrior(...))`. Exposes
 `person`, `ability_mean`, `ability_sd`, structural `loading`, unit-variance
 population `standardized_loading`, `item`, `rater`, `consistency`, and `step`
 coordinates on `scale = :model`.
@@ -293,7 +296,7 @@ GMFRM and MGMFRM. The default prior remains `MFRMPrior()`.
 const ExchangeablePrior = getfield(_PACKAGE, :_ExchangeablePrior)
 
 """
-Result of `Experimental.fit(...; prior = ExchangeablePrior(...))` for independent
+Result of `Models.fit(...; prior = ExchangeablePrior(...))` for independent
 or correlated multidimensional MFRM. Supports summaries, diagnostics, report
 bundles, plots, and `save_fit_cache`/`load_fit_cache`. Reports default to
 reader-facing output and retain the selected prior and sampler warnings.
@@ -305,7 +308,7 @@ const ExchangeableMFRMFit = getfield(_PACKAGE, :_ExchangeableMFRMFit)
 
 Estimate population correlation between the named ability dimensions of a
 fixed-coefficient MFRM or an estimated-loading MGMFRM.
-For two-dimensional MFRM, pass the returned specification to `Experimental.fit`
+For two-dimensional MFRM, pass the returned specification to `Models.fit`
 with `backend = :advancedhmc` (Julia) or `:cmdstan` and `prior = MFRMPrior(...)`
 or [`ExchangeablePrior`](@ref).
 The input specification is copied and retains its independent-model meaning.
@@ -314,7 +317,7 @@ For three-dimensional pure-Q normalized MGMFRM (`spec.family == :mgmfrm` and
 `spec.dimensions == 3`), pass an explicit named tuple `scales` with unit
 `person_sd = 1.0` and positive `rater_sd`, `item_sd`, `log_discrimination_sd`,
 `log_consistency_sd`, and `step_sd` to construct a
-[`BayesianMGMFRM.Experimental.Correlated3D.model`](@ref)
+[`BayesianMGMFRM.Models.Correlated3D.model`](@ref)
 Cholesky LKJ target ready for `fit`, `prior_draw`, `simulate`, and glass-box
 density evaluation.
 
@@ -332,7 +335,7 @@ Use `prior_predictive_check` before fitting, and `save_fit_cache`/`load_fit_cach
 
 For two-dimensional `family = :mgmfrm`, the same 2D pure-Q and observation-coverage restrictions
 apply, with estimated positive active loadings and product-one rater consistency.
-Pass an explicit `prior = GeneralizedPrior(...)` to `Experimental.fit`; there is
+Pass an explicit `prior = GeneralizedPrior(...)` to `Models.fit`; there is
 no implicit prior choice for this combined model. Locations/loading scales are
 prior-anchored and the response equation retains its literal 1.7 multiplier.
 Julia fitting defaults to `ad_backend=:auto`, selecting the exact analytic
@@ -358,9 +361,11 @@ function correlated(spec::_FacetSpec; lkj_eta = 2, scales = nothing)
         CorrelatedMGMFRMSpec(spec; lkj_eta) : CorrelatedMFRMSpec(spec; lkj_eta)
 end
 
-function surface_contract(spec::CorrelatedMGMFRMSpec; ad_backend::Symbol=:auto)
-    checked = CorrelatedMGMFRMSpec(spec.base_spec; lkj_eta = spec.lkj_eta)
+function surface_contract(spec::CorrelatedMGMFRMSpec; prior=nothing, ad_backend::Symbol=:auto)
+    regime = _PACKAGE.validate_design(spec; prior).domain_scoped_regime
+    checked = spec
     return merge(_family_surface_contract(:mgmfrm), (;
+        status=regime.status, domain_scoped_regime=regime,
         scope = :correlated_2d_mgmfrm_raw_prior, maximum_dimensions = 2,
         item_structure = :between_item, minimum_pure_items_per_dimension = 2,
         person_dimension_observation_coverage = :complete,
@@ -418,10 +423,18 @@ function _family_surface_contract(family::Symbol)
     chains = getfield(_PACKAGE, :_GENERALIZED_DEFAULT_CHAINS)
     return (
         family = capability.family,
-        status = :experimental,
+        status = family === :gmfrm ? :supported : :domain_scoped,
         scope = family === :gmfrm ?
             :scalar_rater_consistency_gmfrm :
             :fixed_q_confirmatory_mgmfrm,
+        # This contract describes the explicit-`GeneralizedPrior` route. The
+        # default MGMFRM route reports its own tier through `support_tier`.
+        default_route = family === :mgmfrm ? (;
+            entrypoint = "BayesianMGMFRM.fit(mfrm_spec(data; q_matrix, prior = :default))",
+            target = :ScaleIdentifiedMGMFRMTarget,
+            status = :domain_scoped,
+            tier_function = "BayesianMGMFRM.ScaleIdentifiedMGMFRM.support_tier(target)",
+            regime_check = "validate_design(target).domain_scoped_regime") : nothing,
         minimum_dimensions = capability.minimum_dimensions,
         maximum_dimensions = capability.maximum_dimensions,
         threshold_regimes = capability.threshold_regimes,
@@ -452,7 +465,7 @@ function _family_surface_contract(family::Symbol)
         ),
         normalized_prior = family === :mgmfrm ? (;
             constructor=:NormalizedMGMFRMPrior, result_type=:NormalizedMGMFRMFit,
-            prior_models=(:exchangeable, :source), all_scales_required=true,
+            status=:domain_scoped, prior_models=(:exchangeable, :source), all_scales_required=true,
             centered_scale_convention=:kernel_sd, source_rater_required_for=:source,
             latent_correlation=:identity_fixed, sampling_coordinates=:raw,
             advancedhmc_sampling_coordinates=(:raw, :orthogonal_person_mean_item_offset),
@@ -505,7 +518,7 @@ function _free_latent_correlation_2d_contract()
         status = :experimental,
         scope = :mgmfrm_2d_free_latent_correlation,
         entrypoint =
-            "BayesianMGMFRM.Experimental.free_latent_correlation_2d_candidate(spec)",
+            "BayesianMGMFRM.Models.free_latent_correlation_2d_candidate(spec)",
         dimensions = 2,
         q_matrix = :fixed_simple_structure,
         minimum_pure_items_per_dimension = 2,
@@ -533,17 +546,17 @@ end
 
 function _require_generalized_spec(spec, caller::AbstractString)
     if spec isa CorrelatedMGMFRMSpec
-        detail = caller in ("Experimental.cached_fit", "Experimental.fit_cache_key") ?
-            "use Experimental.fit, then save_fit_cache/load_fit_cache" : "inspect surface_contract(spec) for available operations"
+        detail = caller in ("Models.cached_fit", "Models.fit_cache_key") ?
+            "use Models.fit, then save_fit_cache/load_fit_cache" : "inspect surface_contract(spec) for available operations"
         throw(ArgumentError("$caller is not yet available for correlated MGMFRM; $detail"))
     end
     spec isa _FacetSpec ||
         throw(ArgumentError("$caller requires a FacetSpec"))
     if getfield(_PACKAGE, :_is_mfrm_fixed_q)(spec)
-        detail = if caller == "Experimental.preview"
+        detail = if caller == "Models.preview"
             "inspect the design with getdesign(spec; preview = true)"
-        elseif caller in ("Experimental.cached_fit", "Experimental.fit_cache_key")
-            "automatic request caching is unavailable; use Experimental.fit, then save_fit_cache/load_fit_cache"
+        elseif caller in ("Models.cached_fit", "Models.fit_cache_key")
+            "automatic request caching is unavailable; use Models.fit, then save_fit_cache/load_fit_cache"
         else
             "inspect model_equation(spec) for available operations"
         end
@@ -560,7 +573,7 @@ end
 function _reject_legacy_keyword(kwargs, caller::AbstractString)
     :experimental in keys(kwargs) || return nothing
     throw(ArgumentError(
-        "$caller is already inside BayesianMGMFRM.Experimental; " *
+        "$caller is already inside BayesianMGMFRM.Models; " *
         "remove the experimental keyword",
     ))
 end
@@ -569,13 +582,16 @@ end
     surface_contract()
     surface_contract(family)
     surface_contract(correlated_spec)
+    surface_contract(fixed_q_spec; prior)
     surface_contract(slope_spec; prior)
 
 Return the machine-readable stability boundary for the namespace.
 The zero-argument form describes the executable configurations and constraints
 for independent fixed-coefficient MFRM and both generalized families.
 Pass `:mfrm`, `:gmfrm` or `:mgmfrm` for one family contract, or a
-specification returned by `correlated` for its correlation model contract.
+specification returned by `correlated` for its correlation model contract. For
+an independent fixed-Q specification, supply its explicit prior to inspect the
+actual design tier and the reasons in `domain_scoped_regime`.
 For `slope_restriction`, pass that wrapper and its explicit `prior` to inspect
 the actual free-parameter layout and Julia-only backend. Family-level backend
 lists do not apply to every prior/wrapper combination. In particular, fixed/free
@@ -677,10 +693,10 @@ end
 Compile an inspectable design for a representable GMFRM or MGMFRM
 specification without fitting it. A successful preview does not imply that the
 configuration is executable; inspect [`surface_contract`](@ref) or
-`model_equation(spec).experimental_fit_available` before fitting.
+`model_equation(spec).fit_entrypoint` for the estimation interface.
 """
 function preview(spec)
-    checked = _require_generalized_spec(spec, "Experimental.preview")
+    checked = _require_generalized_spec(spec, "Models.preview")
     return getfield(_PACKAGE, :getdesign)(checked; preview = true)
 end
 
@@ -699,7 +715,7 @@ this operation does not fit a posterior. Use a local `MersenneTwister` for
 reproducibility without advancing the global RNG.
 """
 function prior_predict(spec; kwargs...)
-    _reject_legacy_keyword(kwargs, "Experimental.prior_predict")
+    _reject_legacy_keyword(kwargs, "Models.prior_predict")
     if get(kwargs, :prior, nothing) isa ScaleIdentifiedMGMFRMPrior
         options = Base.structdiff((; kwargs...), (; prior = nothing))
         tgt = ScaleIdentifiedMGMFRM.model(spec; prior = kwargs[:prior])
@@ -714,7 +730,7 @@ function prior_predict(spec; kwargs...)
     if spec isa CorrelatedMFRMSpec || spec isa _FacetSpec && getfield(_PACKAGE, :_is_mfrm_fixed_q)(spec)
         return getfield(_PACKAGE, :_fixed_q_prior_predict)(spec; kwargs...)
     end
-    checked = _require_generalized_spec(spec, "Experimental.prior_predict")
+    checked = _require_generalized_spec(spec, "Models.prior_predict")
     return getfield(
         _PACKAGE,
         :_experimental_generalized_prior_predict,
@@ -747,7 +763,7 @@ serve only as a comparison; they do not update the prior. Simulations reuse
 the supplied persons, items, raters and rating rows, not new facet levels.
 """
 function prior_predictive_check(spec; kwargs...)
-    _reject_legacy_keyword(kwargs, "Experimental.prior_predictive_check")
+    _reject_legacy_keyword(kwargs, "Models.prior_predictive_check")
     if get(kwargs, :prior, nothing) isa ScaleIdentifiedMGMFRMPrior
         options = Base.structdiff((; kwargs...), (; prior = nothing))
         tgt = ScaleIdentifiedMGMFRM.model(spec; prior = kwargs[:prior])
@@ -764,7 +780,7 @@ function prior_predictive_check(spec; kwargs...)
     end
     checked = _require_generalized_spec(
         spec,
-        "Experimental.prior_predictive_check",
+        "Models.prior_predictive_check",
     )
     return getfield(
         _PACKAGE,
@@ -782,10 +798,10 @@ does not fit the model or integrate with the fit cache.
 function free_latent_correlation_2d_candidate(spec; lkj_eta = 2)
     checked = _require_generalized_spec(
         spec,
-        "Experimental.free_latent_correlation_2d_candidate",
+        "Models.free_latent_correlation_2d_candidate",
     )
     checked.family === :mgmfrm || throw(ArgumentError(
-        "Experimental.free_latent_correlation_2d_candidate requires " *
+        "Models.free_latent_correlation_2d_candidate requires " *
         "family = :mgmfrm",
     ))
     return getfield(
@@ -822,10 +838,10 @@ function free_latent_correlation_2d_diagnostics(
         kwargs...)
     checked = _require_generalized_spec(
         spec,
-        "Experimental.free_latent_correlation_2d_diagnostics",
+        "Models.free_latent_correlation_2d_diagnostics",
     )
     checked.family === :mgmfrm || throw(ArgumentError(
-        "Experimental.free_latent_correlation_2d_diagnostics requires " *
+        "Models.free_latent_correlation_2d_diagnostics requires " *
         "family = :mgmfrm",
     ))
     full = getfield(
@@ -1174,7 +1190,7 @@ correlated specifications then return `ExchangeableMFRMFit`, with the same
 summary, report, plotting and manual cache operations.
 """
 function fit(spec; kwargs...)
-    norm_kw = getfield(_PACKAGE, :_normalize_stan_nuts_kwargs)(kwargs; caller = "Experimental.fit")
+    norm_kw = getfield(_PACKAGE, :_normalize_stan_nuts_kwargs)(kwargs; caller = "Models.fit")
     mode = get(norm_kw, :chain_execution, :serial)
     bk_sym = get(norm_kw, :backend, :advancedhmc)
     max_par = get(norm_kw, :max_parallel_chains, get(norm_kw, :chains, 4))
@@ -1185,7 +1201,7 @@ function fit(spec; kwargs...)
         throw(ArgumentError("threaded chains currently support scalar MFRM and shared independent generalized AdvancedHMC routes"))
     end
     getfield(_PACKAGE, :_check_sampling_progress)(get(norm_kw, :progress, false), get(norm_kw, :backend, :advancedhmc))
-    _reject_legacy_keyword(norm_kw, "Experimental.fit")
+    _reject_legacy_keyword(norm_kw, "Models.fit")
     spec isa getfield(_PACKAGE, :_SlopeRestrictedSpec) && !(get(norm_kw, :prior, nothing) isa Union{NormalizedMGMFRMPrior,MeanProfilePrior}) &&
         throw(ArgumentError("slope_restriction requires an explicit NormalizedMGMFRMPrior"))
     if spec isa ScaleIdentifiedMGMFRMTarget
@@ -1214,7 +1230,7 @@ function fit(spec; kwargs...)
     if spec isa _FacetSpec && getfield(_PACKAGE, :_is_mfrm_fixed_q)(spec)
         return getfield(_PACKAGE, :_mfrm_fixed_q_fit)(spec; norm_kw...)
     end
-    checked = _require_generalized_spec(spec, "Experimental.fit")
+    checked = _require_generalized_spec(spec, "Models.fit")
     return getfield(_PACKAGE, :_fit_guarded_generalized)(checked; norm_kw...)
 end
 
@@ -1226,13 +1242,13 @@ The namespace records the identity and selects the generalized
 backend unless the backend is overridden explicitly.
 """
 function fit_cache_key(spec; backend::Symbol = :advancedhmc, kwargs...)
-    norm_kw = getfield(_PACKAGE, :_normalize_stan_nuts_kwargs)(kwargs; caller = "Experimental.fit_cache_key", emit_info = false)
+    norm_kw = getfield(_PACKAGE, :_normalize_stan_nuts_kwargs)(kwargs; caller = "Models.fit_cache_key", emit_info = false)
     get(norm_kw, :prior, nothing) isa Union{NormalizedMGMFRMPrior,MeanProfilePrior} && throw(ArgumentError(
         "normalized MGMFRM requires fit followed by save_fit_cache/load_fit_cache; automatic request caching is unavailable"))
     get(norm_kw, :prior, nothing) isa ScaleIdentifiedMGMFRMPrior && throw(ArgumentError(
         "scale-identified MGMFRM requires fit followed by save_fit/load_fit; automatic request caching is unavailable"))
-    checked = _require_generalized_spec(spec, "Experimental.fit_cache_key")
-    _reject_legacy_keyword(norm_kw, "Experimental.fit_cache_key")
+    checked = _require_generalized_spec(spec, "Models.fit_cache_key")
+    _reject_legacy_keyword(norm_kw, "Models.fit_cache_key")
     return getfield(_PACKAGE, :fit_cache_key)(
         checked;
         experimental = true,
@@ -1249,13 +1265,13 @@ keeping its model identity explicit in the cache contract. The
 generalized backend is selected by default.
 """
 function cached_fit(spec; backend::Symbol = :advancedhmc, kwargs...)
-    norm_kw = getfield(_PACKAGE, :_normalize_stan_nuts_kwargs)(kwargs; caller = "Experimental.cached_fit")
+    norm_kw = getfield(_PACKAGE, :_normalize_stan_nuts_kwargs)(kwargs; caller = "Models.cached_fit")
     get(norm_kw, :prior, nothing) isa Union{NormalizedMGMFRMPrior,MeanProfilePrior} && throw(ArgumentError(
         "normalized MGMFRM requires fit followed by save_fit_cache/load_fit_cache; automatic request caching is unavailable"))
     get(norm_kw, :prior, nothing) isa ScaleIdentifiedMGMFRMPrior && throw(ArgumentError(
         "scale-identified MGMFRM requires fit followed by save_fit/load_fit; automatic request caching is unavailable"))
-    checked = _require_generalized_spec(spec, "Experimental.cached_fit")
-    _reject_legacy_keyword(norm_kw, "Experimental.cached_fit")
+    checked = _require_generalized_spec(spec, "Models.cached_fit")
+    _reject_legacy_keyword(norm_kw, "Models.cached_fit")
     return getfield(_PACKAGE, :cached_fit)(
         checked;
         experimental = true,
@@ -1359,11 +1375,22 @@ function joint_rating_spec(
     throw(ArgumentError("association must be :none, :uniform, or :star"))
 end
 
-surface_contract(t::Correlated3D.Target) = Correlated3D.contract(t)
+function surface_contract(t::Correlated3D.Target)
+    regime = _PACKAGE.validate_design(t).domain_scoped_regime
+    merge(Correlated3D.contract(t), (;status=regime.status, domain_scoped_regime=regime))
+end
 surface_contract(t::ScaleIdentifiedMGMFRMTarget) = ScaleIdentifiedMGMFRM.contract(t)
-surface_contract(spec::_FacetSpec; prior::ScaleIdentifiedMGMFRMPrior) =
-    ScaleIdentifiedMGMFRM.contract(ScaleIdentifiedMGMFRM.model(spec; prior))
+function surface_contract(spec::_FacetSpec; prior)
+    prior isa ScaleIdentifiedMGMFRMPrior &&
+        return ScaleIdentifiedMGMFRM.contract(ScaleIdentifiedMGMFRM.model(spec; prior))
+    regime = _PACKAGE.validate_design(spec; prior).domain_scoped_regime
+    family = _family_surface_contract(:mgmfrm)
+    selected = prior isa NormalizedMGMFRMPrior ? family.normalized_prior : family.prior
+    merge(family, (;status=regime.status, domain_scoped_regime=regime, prior=selected))
+end
 surface_contract(::StarAssociation.StarModel) = StarAssociation.contract()
+surface_contract(t::JointRatings.S.Target) = JointRatings.contract(t)
+surface_contract(t::JointRatings.OrdinalAssociation.Target) = JointRatings.OrdinalAssociation.contract(t)
 
 fit(m::StarAssociation.StarModel; kwargs...) = StarAssociation.fit(m; kwargs...)
 fit(t::Correlated3D.Target; kwargs...) = Correlated3D.fit(t; kwargs...)

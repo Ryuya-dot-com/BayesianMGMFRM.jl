@@ -2,7 +2,7 @@ module ConcurrentPlotChecks
 using BayesianMGMFRM, JSON3, SHA, Test, Random
 using BayesianMGMFRM.GlassBox
 const B=BayesianMGMFRM
-const R=B.Experimental.ThreeIndicator.ConcurrentReports
+const R=B.Models.ThreeIndicator.ConcurrentReports
 const FIXTURES=joinpath(@__DIR__,"fixtures/concurrent_plot")
 readfixture(name)=B.load_report(joinpath(FIXTURES,"$name.json");
     expected_sha256=bytes2hex(sha256(read(joinpath(FIXTURES,"$name.json")))))
@@ -12,7 +12,7 @@ function reseal(d)
 end
 function checks()
     @testset "Concurrent saved plot contract without inference" begin
-        F = B.Experimental.ThreeIndicator.ConcurrentWorkflow
+        F = B.Models.ThreeIndicator.ConcurrentWorkflow
         @test F.has_chart_warning([F.CHART_WARNING])
         @test F.has_chart_warning(["Experimental " * F.CHART_WARNING])
         @test !F.has_chart_warning(String[])

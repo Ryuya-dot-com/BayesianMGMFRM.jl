@@ -60,11 +60,11 @@ using Test
     @test sampler_controls(af_alias).target_accept == 0.93
     @test sampler_controls(af_alias).max_depth == 9
 
-    cc_prior = BayesianMGMFRM.Experimental.CriterionCollapse.Prior(
+    cc_prior = BayesianMGMFRM.Models.CriterionCollapse.Prior(
         person_precision_shape = 2.0, person_precision_rate = 1.0,
         rater_precision_shape = 2.0, rater_precision_rate = 1.0,
         step_sd = 1.5, class_alpha = 2.0, class_beta = 2.0)
-    cc_t = BayesianMGMFRM.Experimental.CriterionCollapse.model(fd; prior = cc_prior)
+    cc_t = BayesianMGMFRM.Models.CriterionCollapse.model(fd; prior = cc_prior)
     cc_alias = @test_logs (:info, r"adapt_delta = 0\.94") (:info, r"max_treedepth = 8") fit(cc_t;
         chains = 4, warmup = 20, ndraws = 20, adapt_delta = 0.94, max_treedepth = 8, seed = 88)
     @test sampler_controls(cc_alias).target_accept == 0.94
@@ -83,7 +83,7 @@ using Test
            entity = "E$p", rater = "R$r", criterion = c, score = mod(p + r + (c == "C2"), 3))
         for p in 1:4 for r in 1:3 for c in ("C1", "C2")
     ]
-    star_spec = BayesianMGMFRM.Experimental.joint_rating_spec(star_rows;
+    star_spec = BayesianMGMFRM.Models.joint_rating_spec(star_rows;
         criteria = star_criteria, prior = star_prior, association = :star)
     star_alias = @test_logs (:info, r"adapt_delta = 0\.88") (:info, r"max_treedepth = 8") fit(star_spec;
         chains = 2, warmup = 15, ndraws = 15, adapt_delta = 0.88, max_treedepth = 8, seed = 99)

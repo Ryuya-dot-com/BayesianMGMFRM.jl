@@ -38,12 +38,12 @@ include(joinpath(@__DIR__, "..", "scripts", "public_language_gate.jl"))
     @test occursin("does not simulate data or fit models", protocol)
     @test occursin("infinite log-score regret", help(:mgmfrm_predictive_recovery_score))
     sbc_help = sprint(show, MIME"text/plain"(), Docs.doc(Docs.Binding(
-        BayesianMGMFRM.Experimental.RecoveryPlanning, :prepare_sbc)))
+        BayesianMGMFRM.Models.RecoveryPlanning, :prepare_sbc)))
     @test occursin("simulation-based calibration", sbc_help)
     @test isempty(policy.runtime_language_violations(["SBC help" => sbc_help]))
 end
 
-@testset "R documentation shares the public-language boundary" begin
+@testset "Public roadmap and R documentation share the public-language boundary" begin
     root = normpath(joinpath(@__DIR__, ".."))
     paths = PublicLanguageGate.public_surface_paths(root)
     @test joinpath(root, "interfaces", "R", "BayesianMGMFRM", "README.md") in paths
@@ -55,12 +55,25 @@ end
         for page in PublicLanguageGate.PUBLIC_DOCUMENTATION_PAGES
             write(joinpath(temp, "docs", "src", page), "# Guide\n")
         end
-        for file in ("README.md", "NEWS.md")
+        for file in ("README.md", "NEWS.md", "CITATION.cff")
             write(joinpath(temp, file), "# Package\n")
         end
+        roadmap = joinpath(temp, "ROADMAP.md")
+        write(roadmap, "# BayesianMGMFRM.jl — Internal Roadmap\n")
+        @test any(h -> h.path == "ROADMAP.md",
+            PublicLanguageGate.public_language_violations(temp))
+        write(roadmap, "# Development Roadmap\nSee the [manual](docs/src/roadmap.md).\n")
+        manual = joinpath(temp, "docs", "src", "roadmap.md")
+        write(manual, "Before foundation delivery, see the [plan](../internal/plan.md).\n")
+        roadmap_hits = PublicLanguageGate.public_language_violations(temp)
+        rules = [h.rule for h in roadmap_hits if h.path == relpath(manual, temp)]
+        @test :roadmap_work_order in rules
+        @test :developer_artifact_path in rules
+        write(manual, "Study how precisely judges can be compared with sparse ratings.\n")
         r_root = joinpath(temp, "interfaces", "R", "BayesianMGMFRM")
         mkpath(joinpath(r_root, "man"))
         write(joinpath(r_root, "README.md"), "# R interface\n")
+        write(joinpath(r_root, "DESCRIPTION"), "Title: Example\n")
         help = joinpath(r_root, "man", "example.Rd")
         write(help, "\\description{See docs/internal/study.md for P2-3 approval.}\n")
         hits = PublicLanguageGate.public_language_violations(temp)
@@ -81,5 +94,24 @@ end
         @test length(PublicLanguageGate.documentation_asset_path_violations(root))==1
         write(path,"{\"source_sha256\":\"abc\",\"sampling_warning\":true}")
         @test isempty(PublicLanguageGate.documentation_asset_path_violations(root))
+    end
+end
+
+@testset "Editorial plans and published references" begin
+    for example in ("XYZ投稿", "ＸＹＺ誌への投稿", "XYZ submission",
+            "Submission to XYZ", "XYZ paper submission", "Our target journal is XYZ.", "Target journal: XYZ",
+            "We plan to submit our paper to XYZ.", "査読者への回答")
+        hits = PublicLanguageGate.runtime_language_violations(["guide" => example])
+        @test any(hit -> hit.rule == :editorial_planning, hits)
+    end
+    for example in ("Published software article, doi:10.1234/xyz.v1.i2.",
+            "Report the model and its priors in your manuscript.",
+            "Inspect the sampler's acceptance rate.")
+        @test isempty(PublicLanguageGate.runtime_language_violations(["guide" => example]))
+    end
+    mktempdir() do root
+        assets = mkpath(joinpath(root, "docs", "src", "assets"))
+        write(joinpath(assets, "note.md"), "XYZ投稿")
+        @test only(PublicLanguageGate.documentation_asset_path_violations(root)).rule == :editorial_planning
     end
 end

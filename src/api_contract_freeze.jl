@@ -20,9 +20,16 @@ function initial_params(t::_RD_MOD.M.Target)
 end
 
 # Design validation & summaries across targets and fitted objects
-validate_design(t::_C3D_MOD.Target) = validate_design(t.independent.base.design)
-validate_design(t::_JR_MOD.S.Target) = (; passed = true, identified = true, design_summary(t)...)
-validate_design(t::_OA_MOD.Target) = (; passed = true, identified = true, design_summary(t)...)
+function validate_design(t::_JR_MOD.S.Target)
+    _JR_MOD.S.target_record(t)
+    return merge(design_summary(t), _JR_MOD.paired_design(t, :within_criterion_contrast))
+end
+
+function validate_design(t::_OA_MOD.Target)
+    _OA_MOD.target_record(t)
+    base = t.layout.original.base
+    return merge(design_summary(t), _JR_MOD.paired_design(base, :event_log_odds_ratio))
+end
 validate_design(t::_RGE_MOD.Target) = (;
     passed = t.allocation.identified && t.allocation.complete_cells,
     identified = t.allocation.identified,
@@ -143,21 +150,10 @@ function pointwise_loglikelihood(t::_OA_MOD.Target, x::AbstractVector{<:Real}; u
     length(x) == LogDensityProblems.dimension(t) && all(isfinite, x) ||
         throw(ArgumentError("invalid OrdinalAssociation parameter vector"))
     orig = t.layout.original
-    K = orig.base.sizes[5]
     v = _OA_MOD.representative(t, x).coordinates
     Z = promote_type(Float64, eltype(x))
-    a = zeros(Z, K)
-    bb = zeros(Z, K)
-    da = zeros(Z, K)
-    db = zeros(Z, K)
-    joint = zeros(Z, K, K)
     out = Vector{Z}(undef, length(orig.events))
-    for (idx, (n, ya, yb)) in enumerate(orig.events)
-        _OA_MOD.C.category_logits!(a, orig, v, n, 1)
-        _OA_MOD.C.category_logits!(bb, orig, v, n, 2)
-        lp, _ = _OA_MOD.C.pair_terms!(joint, da, db, a, bb, v.lambda, ya, yb)
-        out[idx] = lp
-    end
+    _OA_MOD.C.event_loglikelihood(orig, v, out)
     return out
 end
 
@@ -856,24 +852,34 @@ function audit()
             notes = "Supported 1D RSM/PCM MFRM (`FacetSpec` -> `MFRMFit`); `:hill_smoothed_loo` remains opt-in.",
         ),
         (;
-            route = :experimental_gmfrm_mgmfrm,
-            tier = :experimental,
+            route = :scalar_gmfrm,
+            tier = :supported,
             inference = :bayesian_nuts,
             criterion_unit = :rating,
             psis_estimator = :zhang_stephens_gpd,
             layer1 = :all_supported,
-            layer2 = :supported_via_experimental_targets,
-            notes = "Scalar GMFRM, fixed-Q MGMFRM, NormalizedMGMFRMPrior, and correlated 2D MGMFRM.",
+            layer2 = :supported_via_models_targets,
+            notes = "Scalar item-discrimination x rater-consistency GMFRM through `fit(spec)` (Julia NUTS or CmdStan) with rater-specific or shared steps.",
+        ),
+        (;
+            route = :explicit_prior_mgmfrm,
+            tier = :domain_scoped,
+            inference = :bayesian_nuts,
+            criterion_unit = :rating,
+            psis_estimator = :zhang_stephens_gpd,
+            layer1 = :all_supported,
+            layer2 = :supported_via_models_targets,
+            notes = "Fixed-Q MGMFRM with an explicit `GeneralizedPrior` or `NormalizedMGMFRMPrior`, and the correlated 2D `GeneralizedPrior` route. Two pure dimensions, two or more items per dimension, complete person coverage, connected dimension subgraphs, two or more raters and three or more categories. Check validate_design with the explicit prior. Loading intervals are sensitive to the prior scale.",
         ),
         (;
             route = :scale_identified_mgmfrm,
-            tier = :experimental,
+            tier = :domain_scoped,
             inference = :bayesian_nuts,
             criterion_unit = :rating,
             psis_estimator = :zhang_stephens_gpd,
             layer1 = :all_supported,
             layer2 = :all_supported,
-            notes = "Multiplicative scale-identified fixed-Q MGMFRM (`:geometric_mean_one` or `:anchor_item`, estimated `ability_sd`, selectable `logit_scale` in `(1.7, 1.0)`).",
+            notes = "Default fixed-Q MGMFRM (`mfrm_spec(...; q_matrix)` + `fit`): `:geometric_mean_one` or `:anchor_item`, additive aggregation, pure Q and D = 2 (independent or LKJ) inside the `validate_design` regime. `support_tier(target)` reports `:experimental` with reasons for cross-loadings, softmin, prior-only scale, D = 1 and D = 3.",
         ),
         (;
             route = :additive_facets_finite,
@@ -937,6 +943,46 @@ function audit()
             notes = "Supported 1D isometric MFRM (`prior = :default` with estimated population mean and SD) and scalar linear category logits with fixed ability scoring weights (`MRCML`). JMLE requires joint identification. Within-item multidimensional scoring and estimated multiplicative slopes use other models.",
         ),
         (;
+            route = :scalar_mrcml_linked_mmle_contrast,
+            tier = :supported,
+            inference = :grouped_mmle,
+            criterion_unit = :person_marginal,
+            psis_estimator = :not_applicable_linking_summary,
+            layer1 = :contrast_and_anchor_linking_summary,
+            layer2 = :observed_information_and_two_stage_delta,
+            notes = "Julia 1D common-item, common-step MMLE. Adjusted group mean differences on a shared scale with fixed named item locations or item/step estimates and full covariance from an independent calibration. Check mean-design rank, covariate overlap, anchor invariance and fit qualification. Coverage is design specific.",
+        ),
+        (;
+            route = :scalar_mrcml_subset_mean_equating,
+            tier = :supported,
+            inference = :mmle,
+            criterion_unit = :person_marginal,
+            psis_estimator = :not_applicable_linking_summary,
+            layer1 = :fit_and_anchor_linking_summary,
+            layer2 = :orthonormal_constraint_basis_and_observed_information,
+            notes = "Julia scalar common-item MMLE with a named equal-weight subset mean or sum, fixed shared steps and a fixed population SD. Estimate the receiving mean and individual item locations on that reference scale. The two-fit anchor_linking_summary propagates an independent source subset mean variance with fixed shared steps and SD. Common movement of the reference items is confounded with panel location.",
+        ),
+        (;
+            route = :scalar_mrcml_gaussian_calibration_transfer,
+            tier = :supported,
+            inference = :bayesian_nuts,
+            criterion_unit = :conditional_on_linking_design,
+            psis_estimator = :not_applicable_linking_summary,
+            layer1 = :anchor_linking_summary_and_fit,
+            layer2 = :joint_gaussian_model_coordinates,
+            notes = "Julia scalar common-item, common-step fit to an independent receiving panel with a joint Gaussian prior on named facet locations and centered step coordinates. Qualified source posterior draws supply ordered means and covariance. Exact updating of a non-Gaussian source posterior and general coverage are outside this operation.",
+        ),
+        (;
+            route = :scalar_mrcml_plausible_values,
+            tier = :supported,
+            inference = :joint_posterior_or_conditional_mmle,
+            criterion_unit = :person,
+            psis_estimator = :not_applicable,
+            layer1 = :plausible_values_contrast_and_portable_report,
+            layer2 = :joint_draws_or_conditional_grid,
+            notes = "Julia scalar common-item, common-step grouped PVs with common covariate slopes. Joint NUTS draws support adjusted population and finite-cohort means. The MMLE grid supports conditional imputations and HC2/Rubin adjusted comparisons holding calibration and population parameters fixed.",
+        ),
+        (;
             route = :scalar_mrcml_equating,
             tier = :experimental,
             inference = :fixed_constraints_or_calibration_transfer,
@@ -944,7 +990,7 @@ function audit()
             psis_estimator = :not_applicable_linking_summary,
             layer1 = :fixed_locations_steps_group_means_or_external_covariance,
             layer2 = :anchor_constraints_and_covariance,
-            notes = "Named location, step and group-mean constraints; external Gaussian calibration for Bayesian fits or independent two-stage MMLE. A conditional anchor interval omits source uncertainty.",
+            notes = "Additional anchor designs. Common-item MMLE, subset-mean MMLE and Bayesian Gaussian calibration operations have separate rows. A conditional anchor interval omits source uncertainty.",
         ),
         (;
             route = :scalar_mrcml_population,
@@ -954,7 +1000,7 @@ function audit()
             psis_estimator = :conditional_rating_bayesian_only,
             layer1 = :linked_group_contrasts_and_plausible_values,
             layer2 = :population_rank_joint_draws_and_conditional_mmle_grid,
-            notes = "Common covariate slopes and group SDs. NUTS supports ID-specific coordinates and joint PVs. MMLE uses plug-in PVs. Grouped JMLE, aliased mean terms and NUTS coordinate settings in MMLE are refused.",
+            notes = "Additional grouped designs. Common-item linked MMLE and plausible-value operations have separate rows. NUTS supports ID-specific coordinates and joint PVs. MMLE uses plug-in PVs. Grouped JMLE, aliased mean terms and NUTS coordinate settings in MMLE are refused.",
         ),
         (;
             route = :star_association,
@@ -968,33 +1014,35 @@ function audit()
         ),
         (;
             route = :correlated_3d,
-            tier = :experimental,
+            tier = :domain_scoped,
             inference = :bayesian_nuts,
             criterion_unit = :rating,
             psis_estimator = :zhang_stephens_gpd,
             layer1 = :supported_explicit_cohort_parameters,
             layer2 = :all_supported,
-            notes = "3D correlated-ability MGMFRM (`Experimental.Correlated3D`).",
+            notes = "Dedicated Correlated3D Julia estimation with pure Q, unit marginal SDs, explicit exchangeable scales and LKJ shape inside the validated design regime.",
         ),
         (;
             route = :joint_ratings,
             tier = :experimental,
+            operation_tiers = (; within_criterion_contrast=:domain_scoped),
             inference = :bayesian_nuts,
             criterion_unit = :coupled_occasion_refused_rowwise,
             psis_estimator = :not_applicable_coupled_occasions,
             layer1 = :summary_contrast_event_probabilities_supported_waic_loo_refused,
             layer2 = :all_supported,
-            notes = "Paired criteria with shared response/occasion random effects (`Experimental.JointRatings`).",
+            notes = "Within-criterion person and rater contrasts are Domain-Scoped when validate_design passes. Prediction, joint scoring and covariance inference remain experimental.",
         ),
         (;
             route = :ordinal_association,
             tier = :experimental,
+            operation_tiers = (; event_log_odds_ratio=:domain_scoped),
             inference = :bayesian_nuts,
             criterion_unit = :event,
             psis_estimator = :not_applicable_shared_occasion,
             layer1 = :summary_contrast_event_probabilities_supported_waic_loo_refused,
             layer2 = :supported_julia_analytic_kernel,
-            notes = "Bivariate paired ordinal association with explicit mean/scale layout (`unit = :event` pointwise target).",
+            notes = "The common conditional adjacent log odds ratio (lambda) is Domain-Scoped when validate_design passes. Joint prediction and other parameters remain experimental.",
         ),
         (;
             route = :rater_group_effects,
@@ -1004,7 +1052,7 @@ function audit()
             psis_estimator = :not_applicable_cell_coupling,
             layer1 = :summary_contrast_cohort_ppc_supported_waic_loo_refused,
             layer2 = :supported_julia_analytic_kernel,
-            notes = "Observed-group rater severity shifts (`Experimental.RaterGroupEffects`).",
+            notes = "Observed-group rater severity shifts (`Models.RaterGroupEffects`).",
         ),
         (;
             route = :rater_item_interactions,
@@ -1014,7 +1062,7 @@ function audit()
             psis_estimator = :not_applicable_cell_coupling,
             layer1 = :summary_contrast_cohort_supported_waic_loo_refused,
             layer2 = :supported_julia_kernel,
-            notes = "Partially pooled rater-by-item severity interactions (`Experimental.RaterItemInteractions`).",
+            notes = "Partially pooled rater-by-item severity interactions (`Models.RaterItemInteractions`).",
         ),
         (;
             route = :criterion_collapse,
@@ -1034,7 +1082,7 @@ function audit()
             psis_estimator = :not_applicable_temporal_state_space,
             layer1 = :prepare_fit_trajectory_compare_plot_save_load_supported,
             layer2 = :all_supported,
-            notes = "Dynamic RW1 / static rater-severity trajectories (`Experimental.RaterDrift`).",
+            notes = "Dynamic RW1 / static rater-severity trajectories (`Models.RaterDrift`).",
         ),
         (;
             route = :concurrent_three_indicator,
@@ -1044,7 +1092,7 @@ function audit()
             psis_estimator = :not_applicable_three_channel_crossed,
             layer1 = :prepare_fit_summary_contrast_probabilities_ppc_plot_save_load_supported,
             layer2 = :all_supported,
-            notes = "Concurrent 9/9/2 multi-channel model (`Experimental.ThreeIndicator`).",
+            notes = "Concurrent 9/9/2 multi-channel model (`Models.ThreeIndicator`).",
         ),
         (;
             route = :stan_adapter,

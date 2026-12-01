@@ -579,7 +579,7 @@ and `prior_interval` (default 0.95) on the bundle call. Prior figures use the
 report's exact prior summaries; no second simulation occurs during rendering.
 Their plots use model coordinates in unit logits; `seed` defaults to 1 for
 both figure and report-only bundles. These saved-result outputs remain
-estimated with `BayesianMGMFRM.Experimental.fit`.
+estimated with `BayesianMGMFRM.Models.fit`.
 
 All optional figures render before destination exports are written. A figure
 bundle uses manifest schema v2, with hashes for every PDF, SVG and JSON input;
@@ -2039,6 +2039,7 @@ function _artifact_content_hash_record(artifact)
 end
 
 function _public_fit_artifact_projection(artifact, fit::_ModelComparisonFit)
+    metadata = fit_metadata(fit; view = :public)
     projected = _public_fit_report_project_value(
         _artifact_hash_payload(artifact),
     )
@@ -2046,9 +2047,9 @@ function _public_fit_artifact_projection(artifact, fit::_ModelComparisonFit)
         schema = "bayesianmgmfrm.fit_artifact_public.v1",
         object = :fit_artifact,
         family = fit.design.spec.family,
-        stability = fit isa MFRMFit ? :stable : :experimental,
+        stability = fit isa MGMFRMFit ? metadata.stability : :stable,
         model_manifest = model_manifest(fit.design; view = :public),
-        fit_metadata = fit_metadata(fit; view = :public),
+        fit_metadata = metadata,
     ))
     return merge(public_payload, (;
         content_hash = _artifact_content_hash_record(public_payload),
@@ -2715,6 +2716,7 @@ function fit_cache_key(design::FacetDesign; kwargs...)
 end
 
 function fit_cache_key(spec::FacetSpec; experimental::Bool = false, kwargs...)
+    !experimental && spec.family === :gmfrm && return Models.fit_cache_key(spec; kwargs...)
     return fit_cache_key(
         _fit_cache_design(spec, experimental);
         experimental,
@@ -3246,6 +3248,7 @@ function cached_fit(design::FacetDesign;
 end
 
 function cached_fit(spec::FacetSpec; experimental::Bool = false, kwargs...)
+    !experimental && spec.family === :gmfrm && return Models.cached_fit(spec; kwargs...)
     return cached_fit(
         _fit_cache_design(spec, experimental);
         experimental,
@@ -3492,14 +3495,15 @@ equivalence probabilities. Pass `rope = r` for a symmetric `[-r, r]` ROPE or
 `probability_equal` is the fraction of retained draws exactly equal to `reference`;
 a zero count is not evidence against a point-null hypothesis.
 
-For `GMFRMFit`, `MGMFRMFit`, `Experimental.NormalizedMGMFRMFit` and
-`Experimental.CorrelatedMGMFRMFit`, use `scale=:model` for positive,
+For `GMFRMFit`, `MGMFRMFit`, `Models.NormalizedMGMFRMFit` and
+`Models.CorrelatedMGMFRMFit`, use `scale=:model` for positive,
 constraint-restored model parameters, or `scale=:raw` for computation coordinates.
 Omitting `scale` preserves the historical raw-coordinate summary. The qualified
 `direct_posterior_summary` remains available with its original meaning.
 
 For these same result types, `estimand=:adjacent_logit_slope` summarizes
-`D*c_r*a_id` from each joint draw (D=1 for scalar GMFRM; D=1.7 for MGMFRM).
+`D*c_r*a_id` from each joint draw. Scalar GMFRM uses its selected coefficient
+(1.0 by default or 1.7), and fixed-Q MGMFRM uses 1.7.
 It returns fitted item × rater × dimension rows, including structural Q zeros
 and fixed slopes. These are conditional adjacent-category log-odds changes per
 one ability unit, not cumulative-event odds, reliability or standardized effects.

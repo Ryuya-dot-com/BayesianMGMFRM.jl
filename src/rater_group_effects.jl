@@ -3,9 +3,9 @@ module RaterGroupEffects
 import BayesianMGMFRM as B
 import LogDensityProblems as L
 using LinearAlgebra, Statistics, Serialization, JSON3
-const RI=B.Experimental.RaterItemInteractions
-const N=B.Experimental.JointRatings.Numerics
-const S=B.Experimental.JointRatings.S
+const RI=B.Models.RaterItemInteractions
+const N=B.Models.JointRatings.Numerics
+const S=B.Models.JointRatings.S
 
 """
     Prior(; person_sd, group_mean_sd, item_sd, rater_sd, step_sd,

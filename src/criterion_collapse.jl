@@ -3,7 +3,7 @@ module CriterionCollapse
 import BayesianMGMFRM as B
 import LogDensityProblems as L
 using LinearAlgebra, Statistics, Serialization, JSON3
-const RI=B.Experimental.RaterItemInteractions
+const RI=B.Models.RaterItemInteractions
 const SF=B.SpecialFunctions
 
 """
@@ -119,8 +119,8 @@ function coordinates(t::Target,q::AbstractVector{<:Real})
     (;u,v,theta,severity,delta,logt,precision,logpi,log1mpi)
 end
 
-function logprior(t::Target,q::AbstractVector{<:Real})
-    s=coordinates(t,q); a,b,c,d,sd,e,f=t.H
+function logprior(t::Target,q::AbstractVector{<:Real},s=coordinates(t,q))
+    a,b,c,d,sd,e,f=t.H
     lp=zero(q[1])
     for (v,lt) in ((s.u,s.logt[1]),(s.v,s.logt[2]))
         lp += -length(v)*log(2pi)/2-sum(abs2,v)/2
@@ -133,30 +133,46 @@ function logprior(t::Target,q::AbstractVector{<:Real})
     lp
 end
 
-function category_logprobs(t::Target,q::AbstractVector{<:Real})
-    s=coordinates(t,q); n=length(t.score)
+function _category_logprobs!(row, location, steps)
+    row[1] = zero(eltype(row))
+    for k in 2:length(row)
+        row[k] = row[k-1] + location - steps[k-1]
+    end
+    row .-= B._logsumexp(row)
+    all(isfinite, row) || throw(DomainError(location, "nonfinite category log probabilities"))
+    return row
+end
+
+function _class_rows!(ordinary, halo, t, s, average, n)
+    location = s.theta[t.person[n]] - s.severity[t.rater[n]]
+    _category_logprobs!(ordinary, location, view(s.delta, t.criterion[n], :))
+    _category_logprobs!(halo, location, average)
+    return nothing
+end
+
+function category_logprobs(t::Target,q::AbstractVector{<:Real},s=coordinates(t,q))
+    n=length(t.score)
     ordinary=zeros(eltype(q),n,t.K); halo=similar(ordinary)
     average=vec(sum(s.delta;dims=1))/t.I
     for row in 1:n
-        location=s.theta[t.person[row]]-s.severity[t.rater[row]]
-        for (out,steps) in ((ordinary,view(s.delta,t.criterion[row],:)),(halo,average))
-            out[row,1]=zero(q[1])
-            for k in 2:t.K; out[row,k]=out[row,k-1]+location-steps[k-1]; end
-            view(out,row,:) .-= B._logsumexp(view(out,row,:))
-        end
+        _class_rows!(view(ordinary,row,:), view(halo,row,:), t, s, average, row)
     end
-    all(isfinite,ordinary) && all(isfinite,halo) || throw(DomainError(q,"nonfinite category log probabilities"))
     (;ordinary,halo)
 end
 
+function _rater_loglikelihoods(t, s, ell)
+    t.halo || return ell[:,1]
+    return [logadd(s.log1mpi + ell[r,1], s.logpi + ell[r,2]) for r in 1:t.R]
+end
+
 function components(t::Target,q::AbstractVector{<:Real})
-    probs=category_logprobs(t,q); s=coordinates(t,q)
+    s=coordinates(t,q); probs=category_logprobs(t,q,s)
     ell=zeros(eltype(q),t.R,2)
     for n in eachindex(t.score)
         ell[t.rater[n],1]+=probs.ordinary[n,t.score[n]+1]
         ell[t.rater[n],2]+=probs.halo[n,t.score[n]+1]
     end
-    group=t.halo ? [logadd(s.log1mpi+ell[r,1],s.logpi+ell[r,2]) for r in 1:t.R] : ell[:,1]
+    group=_rater_loglikelihoods(t,s,ell)
     weights=t.halo ? [exp(s.logpi+ell[r,2]-group[r]) for r in 1:t.R] : zeros(eltype(q),t.R)
     (;probs,ell,group,weights,loglikelihood=sum(group))
 end
@@ -165,7 +181,19 @@ function L.logdensity(t::Target,q::AbstractVector{<:Real})
     length(q)==L.dimension(t) || throw(DimensionMismatch("criterion-collapse coordinates"))
     all(isfinite,q) || return oftype(float(q[1]),-Inf)
     try
-        lp=logprior(t,q)+components(t,q).loglikelihood
+        s = coordinates(t,q)
+        prior = logprior(t,q,s)
+        ell = zeros(eltype(q), t.R, 2)
+        ordinary = similar(q, t.K)
+        halo = similar(ordinary)
+        average = vec(sum(s.delta; dims=1)) / t.I
+        for n in eachindex(t.score)
+            _class_rows!(ordinary, halo, t, s, average, n)
+            r, y = t.rater[n], t.score[n] + 1
+            ell[r,1] += ordinary[y]
+            ell[r,2] += halo[y]
+        end
+        lp = prior + sum(_rater_loglikelihoods(t,s,ell))
         isfinite(lp) ? lp : oftype(lp,-Inf)
     catch e
         e isa DomainError || rethrow()
@@ -204,14 +232,14 @@ function L.logdensity(t::MaskedTarget,q::AbstractVector{<:Real})
     length(q)==L.dimension(t) || throw(DimensionMismatch("masked criterion-collapse coordinates"))
     all(isfinite,q) || return oftype(float(q[1]),-Inf)
     try
-        probs=category_logprobs(t.base,q)
-        lp=logprior(t.base,q)
+        s=coordinates(t.base,q)
+        probs=category_logprobs(t.base,q,s)
+        lp=logprior(t.base,q,s)
         if t.model===:all_ordinary
             for n in t.retained
                 lp+=probs.ordinary[n,t.base.score[n]+1]
             end
         else
-            s=coordinates(t.base,q)
             ell=zeros(eltype(q),t.base.R,2)
             for n in t.retained
                 ell[t.base.rater[n],1]+=probs.ordinary[n,t.base.score[n]+1]

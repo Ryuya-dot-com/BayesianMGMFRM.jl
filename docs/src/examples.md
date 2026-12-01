@@ -367,7 +367,7 @@ establish parameter recovery or conclusions about real speakers.
 ## Fixed-coefficient multidimensional MFRM
 
 [`examples/multidimensional_mfrm.jl`](https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl/blob/main/examples/multidimensional_mfrm.jl)
-fits two named dimensions through `BayesianMGMFRM.Experimental.fit` and saves
+fits two named dimensions through `BayesianMGMFRM.Models.fit` and saves
 the fit and a report. Use either backend, optionally adding figures with CairoMakie:
 
 ```sh
@@ -388,7 +388,7 @@ with an LKJ(2) prior on either backend; its figures show rho and its chains.
 Ability-pair marginal standard deviations remain fixed prior inputs.
 Add `--exchangeable` to use an exchangeable zero-sum rater prior with kernel
 SD 0.4 for either model/backend. This selects
-[`Experimental.ExchangeablePrior`](experimental.md#Exchangeable-rater-prior)
+[`Models.ExchangeablePrior`](experimental.md#Exchangeable-rater-prior)
 for both the prior check and the fit; the default remains `BayesianMGMFRM.Legacy.MFRMPrior`.
 
 Before fitting, the script prints prior parameter and rating summaries. Add
@@ -415,7 +415,7 @@ Automatic request caching is unavailable for this model; manual save/reload is s
 
 [`examples/guarded_gmfrm.jl`](https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl/blob/main/examples/guarded_gmfrm.jl)
 fits the scalar GMFRM through
-`BayesianMGMFRM.Experimental.fit(spec)`:
+`BayesianMGMFRM.Models.fit(spec)`:
 
 ```sh
 julia --project=. examples/guarded_gmfrm.jl
@@ -528,7 +528,7 @@ prepared.spec.q_matrix
 prepared.prior
 prepared.controls
 # Execute only when you intend to run MCMC:
-# fitted = BayesianMGMFRM.Experimental.fit(prepared.spec;
+# fitted = BayesianMGMFRM.Models.fit(prepared.spec;
 #     prior=prepared.prior, prepared.controls...)
 ```
 
@@ -650,7 +650,7 @@ be interpreted as inferential acceptance. Each run prints a new directory under
 `results/correlated_mgmfrm/` containing `fit.jls` and a `report/` bundle.
 Add `--figures` in an environment containing CairoMakie to include loading,
 rho-diagnostic, prior and predictive PDF/SVG figures with their numerical inputs.
-The result is `Experimental.CorrelatedMGMFRMFit`. Prediction concerns the existing
+The result is `Models.CorrelatedMGMFRMFit`. Prediction concerns the existing
 rating design; agreement does not establish performance for new persons, items
 or raters. See the
 [model and prior explanation](experimental.md#Correlated-MGMFRM:-explicit-fitting-and-saved-results).
@@ -772,7 +772,7 @@ outside that bundle's verification scope.
 To regenerate the same numerical figure inputs, rerun with the same cache,
 dimension, script and Julia environment, writing to a new directory. Report
 completeness means that the requested sections were produced; diagnostic
-warnings remain visible, and a complete report is not scientific acceptance.
+warnings remain visible and still apply to the reported estimates.
 
 ### Compare persons or raters in a saved scalar MFRM fit
 
@@ -820,7 +820,7 @@ dependence. For example, the variance of a difference includes minus twice the
 covariance, even when the population ability prior has identity correlation.
 
 The qualified [`BayesianMGMFRM.posterior_contrast`](@ref) function accepts
-independent fixed-Q `MGMFRMFit` and `Experimental.NormalizedMGMFRMFit` caches.
+independent fixed-Q `MGMFRMFit` and `Models.NormalizedMGMFRMFit` caches.
 It uses the fitted model coordinates with all original chains and draws;
 no renderer or additional diagnostic dependency is needed:
 
@@ -929,10 +929,9 @@ The repository example `examples/common_prediction_observations.jl` reads a fit
 cache through the common prediction adapter. It works with eight
 result types: `BayesianMGMFRM.Legacy.MFRMFit`, `GMFRMFit`, `MGMFRMFit`, `NormalizedMGMFRMFit`,
 `CorrelatedMGMFRMFit`, `MultidimensionalMFRMFit`, `CorrelatedMFRMFit` and
-`ExchangeableMFRMFit`. Specialized types use the `Experimental` namespace.
+`ExchangeableMFRMFit`. Specialized types use the `Models` namespace.
 The adapter is included in this snapshot. Use the qualified module for its
-low-level methods; availability does not establish scientific acceptance of
-these models.
+low-level methods. Check the design assumptions for each model before interpreting estimates.
 
 ```sh
 julia --project=. examples/common_prediction_observations.jl --help
@@ -1158,7 +1157,7 @@ restored["posterior_classification"]["rows"]
 These calls reuse all original retained draws. The qualified API supports the
 eight common fit types. Read the [rule, dependence and uncertainty explanation](interpreting-results.md#Posterior-classification-and-conditional-ability-precision).
 Ranking, multidimensional composite rules and repeated-study error calibration
-are separate tasks; a complete saved report does not imply scientific acceptance.
+require separate analyses.
 
 
 ## Ranking uncertainty from a saved fit
@@ -1228,9 +1227,9 @@ the earlier 13 October preview does not contain this example.
 ```julia
 include(joinpath(pkgdir(BayesianMGMFRM), "examples", "mean_profile_prior.jl"))
 setup = mean_profile_example()
-contract = BayesianMGMFRM.Experimental.surface_contract(setup.model; prior=setup.prior)
+contract = BayesianMGMFRM.Models.surface_contract(setup.model; prior=setup.prior)
 # Choose sampling controls for your analysis; these are deliberately not inferred.
-# fit = BayesianMGMFRM.Experimental.fit(setup.model; prior=setup.prior,
+# fit = BayesianMGMFRM.Models.fit(setup.model; prior=setup.prior,
 #     ndraws=..., warmup=..., chains=..., seed=...)
 # save_fit_cache("profile-fit.jls", fit)
 # reopened = load_fit_cache("profile-fit.jls")
@@ -1260,7 +1259,7 @@ unit logits.
 using BayesianMGMFRM
 using BayesianMGMFRM.Legacy
 restored = load_fit_cache("profile-fit.jls")
-restored isa BayesianMGMFRM.Experimental.NormalizedMGMFRMFit ||
+restored isa BayesianMGMFRM.Models.NormalizedMGMFRMFit ||
     error("Use the normalized fixed-one mean-profile fit for this example.")
 meta = fit_metadata(restored)
 (meta.dimensions == 1 && meta.loading_policy === :fixed_one &&
@@ -1361,7 +1360,7 @@ retained SHA-256 receipts. This example does not fit the three-outcome model.
 [`three_indicator_fit.jl`](fitting.md#three-outcome-fitting) prepares the bundled
 artificial input with an explicit reference prior, settings and named focal
 quantities. It does not start inference on inclusion or preparation. Call
-`Experimental.ThreeIndicator.fit` explicitly to fit and preserve native results;
+`Models.ThreeIndicator.fit` explicitly to fit and preserve native results;
 follow the fitting guide for diagnostics, warnings and restoration limits.
 
 ## Observed-group rater effects

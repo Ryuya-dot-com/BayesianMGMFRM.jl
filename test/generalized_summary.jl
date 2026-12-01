@@ -6,12 +6,12 @@ const B=BayesianMGMFRM
 const E=B.Experimental
 include("mgmfrm_correlated_2d_fixtures.jl")
 
-function specification(family; K=4, dimensions=2)
+function specification(family; K=4, dimensions=2, source_logit_scale=nothing)
     cells=[(p,i,r) for p in 1:3 for i in 1:4 for r in 1:2]
     data=FacetData((; person=first.(cells),item=getindex.(cells,2),rater=last.(cells),
         score=[mod(p+i+r,K) for (p,i,r) in cells]);
         person=:person,item=:item,rater=:rater,score=:score,category_levels=0:K-1)
-    family===:gmfrm && return mfrm_spec(data;family,thresholds=:partial_credit,discrimination=:rater)
+    family===:gmfrm && return mfrm_spec(data;family,thresholds=:partial_credit,discrimination=:rater,source_logit_scale)
     q=dimensions==1 ? trues(4,1) : Bool[1 0;1 1;0 1;0 1]
     return mfrm_spec(data;family,thresholds=:partial_credit,dimensions,q_matrix=q)
 end
@@ -35,8 +35,8 @@ function run_record(t)
         backend=:advancedhmc,sampler=:nuts,split_chains_requested=true,actual_split=true,warmup_stats=NamedTuple[])
 end
 
-function raw_fit(family; K=4)
-    spec=specification(family;K)
+function raw_fit(family; K=4, source_logit_scale=nothing)
+    spec=specification(family;K,source_logit_scale)
     t=family===:gmfrm ? B._gmfrm_promotion_candidate_logdensity(spec) : B._mgmfrm_guarded_local_fit_logdensity(spec)
     run=run_record(t)
     surface=family===:gmfrm ? B._gmfrm_promotion_candidate_diagnostic_surface(t,run) :
@@ -71,7 +71,7 @@ function check_fit(fit; directory=nothing)
     summary=posterior_summary(fit;estimand=:adjacent_logit_slope,lower=.1,upper=.9)
     precision=posterior_mcse(fit;estimand=:adjacent_logit_slope,probabilities=(.1,.5,.9))
     @test length(summary)==length(spec.data.item_levels)*length(spec.data.rater_levels)*spec.dimensions
-    @test all(r->r.likelihood_scale==(spec.family===:gmfrm ? 1.0 : 1.7),summary)
+    @test all(r->r.likelihood_scale==model_family_contract(spec).logit_scale,summary)
     for (row,mcse) in zip(summary,precision)
         i=findfirst(==(row.item),spec.data.item_levels);r=findfirst(==(row.rater),spec.data.rater_levels)
         d=findfirst(==(row.dimension),spec.dimension_labels)
@@ -125,7 +125,7 @@ function check_fit(fit; directory=nothing)
 end
 
 @testset "Generalized scale and joint adjacent-logit slopes (no fitting)" begin
-    fits=[raw_fit(:gmfrm;K=2),raw_fit(:gmfrm),raw_fit(:mgmfrm),normalized_fit(),
+    fits=[raw_fit(:gmfrm;K=2),raw_fit(:gmfrm),raw_fit(:gmfrm;source_logit_scale=1.7),raw_fit(:mgmfrm),normalized_fit(),
         normalized_fit(source=true),normalized_fit(slopes=:fixed_one;K=2),normalized_fit(slopes=:estimated_positive)]
     t=MGMFRMCorrelated2DFixtures.target()
     record=MGMFRMCorrelated2DFixtures.synthetic_record(t)

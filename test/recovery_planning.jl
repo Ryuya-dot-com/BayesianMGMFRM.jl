@@ -3,7 +3,7 @@ using BayesianMGMFRM, Test, Serialization, SHA
 using BayesianMGMFRM.GlassBox
 using BayesianMGMFRM.Legacy
 const B = BayesianMGMFRM
-const P = B.Experimental.RecoveryPlanning
+const P = B.Models.RecoveryPlanning
 include("../examples/plan_mfrm_recovery.jl")
 
 function checks(directory)
@@ -13,9 +13,9 @@ function checks(directory)
     plans=[MFRMRecoveryExample.example_plan(;allocation,provenance)
         for allocation in (:concentrated,:distributed)]
     @testset "Package score-free planning and outcome accounting" begin
-        @test :RecoveryPlanning in B.Experimental.surface_contract().reader_facing_bindings
+        @test :RecoveryPlanning in B.Models.surface_contract().reader_facing_bindings
         @test :RecoveryPlanning ∉ names(B)
-        @test B.Experimental.surface_contract().candidate_surfaces.recovery_planning == P.contract()
+        @test B.Models.surface_contract().candidate_surfaces.recovery_planning == P.contract()
         @test !P.contract().automatic_fitting && !P.contract().automatic_generation
         @test !P.contract().sbc && !P.contract().interrupted_chain_resume
         for operation in (:prepare,:generator_input,:bind_observations,:bind_data,

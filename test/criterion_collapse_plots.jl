@@ -1,7 +1,7 @@
 module CriterionCollapsePlotChecks
 using Test,SHA
 import BayesianMGMFRM as B
-const C=B.Experimental.CriterionCollapse
+const C=B.Models.CriterionCollapse
 function fixture()
     diagnostic=(;rank_normalized_rhat=1.,bulk_ess=500.,tail_ess=500.)
     diagnostics=(;qualified=true,raw=[diagnostic],model=[diagnostic],

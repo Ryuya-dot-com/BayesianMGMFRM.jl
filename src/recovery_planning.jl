@@ -1,5 +1,5 @@
 """
-    BayesianMGMFRM.Experimental.RecoveryPlanning
+    BayesianMGMFRM.Models.RecoveryPlanning
 
 Prepare score-free scalar MFRM/PCM studies and review their saved
 outcomes. Start with `prepare`, then `generator_input`, `bind_observations`,
@@ -77,7 +77,7 @@ analysis `prior` must be MFRMPrior. `precision` maps every focal name to positiv
 absolute mean_mcse_max/endpoint_mcse_max limits on that coordinate's scale.
 These declared limits are applied by review_fit, not calibrated accuracy guarantees.
 
-Use through `BayesianMGMFRM.Experimental.RecoveryPlanning`. This is a
+Use through `BayesianMGMFRM.Models.RecoveryPlanning`. This is a
 fixed-truth workflow, not joint-prior SBC, assurance or an execution scheduler.
 """
 function prepare(assignments; levels, category_levels, truth, jobs,

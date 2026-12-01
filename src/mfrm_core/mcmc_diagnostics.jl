@@ -1029,7 +1029,7 @@ function diagnostics(fit::GMFRMFit;
         family = :gmfrm,
         scope = :scalar_gmfrm_fit_ready_candidate,
         public_fit = true,
-        experimental_public = true,
+        experimental_public = false,
         backend = fit.backend,
         sampler = fit.sampler,
         diagnostic_row_policy = _diagnostic_row_policy(;
@@ -1054,7 +1054,7 @@ function diagnostics(fit::GMFRMFit;
             ));
             schema = "bayesianmgmfrm.diagnostics_public.v1",
             family = :gmfrm,
-            stability = :experimental,
+            stability = :stable,
         )
 end
 
@@ -1133,13 +1133,14 @@ function diagnostics(fit::MGMFRMFit;
     location = include_location ? _mgmfrm_location_diagnostics(fit;
         split_chains, rhat_threshold = checked.rhat_threshold,
         ess_threshold = checked.ess_threshold) : (;)
+    regime = _explicit_mgmfrm_regime(fit.design.spec, 2)
     diagnostic_surface = (;
         location...,
         schema = "bayesianmgmfrm.mgmfrm_guarded_local_fit_diagnostics.v1",
         family = :mgmfrm,
         scope = :minimal_confirmatory_mgmfrm_candidate,
         public_fit = true,
-        experimental_public = true,
+        experimental_public = !regime.passed,
         fit_ready = true,
         guarded_local_fit = true,
         backend = fit.backend,
@@ -1181,7 +1182,7 @@ function diagnostics(fit::MGMFRMFit;
             ));
             schema = "bayesianmgmfrm.diagnostics_public.v1",
             family = :mgmfrm,
-            stability = :experimental,
+            stability = regime.status,
         )
 end
 
@@ -1229,7 +1230,7 @@ function _model_manifest(fit::GMFRMFit, diagnostic_summary)
         family = :gmfrm,
         scope = :scalar_gmfrm_fit_ready_candidate,
         public_fit = true,
-        experimental_public = true,
+        experimental_public = false,
         fit_ready = true,
         status_policy = _fit_status_policy(fit),
         data = base.data,
@@ -1253,16 +1254,17 @@ end
 
 function _model_manifest(fit::MGMFRMFit, diagnostic_summary)
     base = model_manifest(fit.design)
+    policy = _fit_status_policy(fit)
     return (;
         schema = "bayesianmgmfrm.model_manifest.v1",
         object = :fit,
         family = :mgmfrm,
         scope = :minimal_confirmatory_mgmfrm_candidate,
         public_fit = true,
-        experimental_public = true,
+        experimental_public = policy.experimental_public,
         guarded_local_fit = true,
         fit_ready = true,
-        status_policy = _fit_status_policy(fit),
+        status_policy = policy,
         data = base.data,
         validation = base.validation,
         spec = base.spec,
@@ -1340,7 +1342,7 @@ These additions do not apply to the separate recorded-result artifact types.
 
 Stored fixed-coefficient multidimensional MFRM results support both views and
 use their recorded diagnostic settings. Their artifact retains both free and
-reconstructed unit-logit summaries and the source sample identity. Estimate with `BayesianMGMFRM.Experimental.fit`.
+reconstructed unit-logit summaries and the source sample identity. Estimate with `BayesianMGMFRM.Models.fit`.
 New full artifacts use `mfrm_fixed_q_fit_artifact.v2`; cache readers also validate
 old v1 artifacts with their original metadata and hashes unchanged.
 """
@@ -1491,13 +1493,13 @@ function fit_artifact(fit::GMFRMFit;
         object = :fit_artifact,
         family = :gmfrm,
         scope = :scalar_gmfrm_fit_ready_candidate,
-        status = :experimental_public_fit_artifact,
+        status = :supported_fit_artifact,
         public_fit = true,
-        experimental_public = true,
+        experimental_public = false,
         fit_ready = true,
         created_at = string(now()),
         evidence_artifact_schema_policy = evidence_policy,
-        entrypoint = _EXPERIMENTAL_CANONICAL_ENTRYPOINT,
+        entrypoint = "BayesianMGMFRM.fit(spec)",
         legacy_entrypoint = _EXPERIMENTAL_LEGACY_ENTRYPOINT,
         public_target_label = experimental_decision.public_target_label,
         public_target_description = experimental_decision.public_target_description,
@@ -1624,9 +1626,9 @@ function fit_artifact(fit::MGMFRMFit;
         object = :fit_artifact,
         family = :mgmfrm,
         scope = :minimal_confirmatory_mgmfrm_candidate,
-        status = :experimental_public_fit_artifact,
+        status = manifest.status_policy.experimental_public ? :experimental_public_fit_artifact : :domain_scoped,
         public_fit = true,
-        experimental_public = true,
+        experimental_public = manifest.status_policy.experimental_public,
         guarded_local_fit = true,
         fit_ready = true,
         created_at = string(now()),

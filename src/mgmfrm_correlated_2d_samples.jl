@@ -192,7 +192,7 @@ end
 
 function _mgmfrm_correlated_2d_target(spec::_CorrelatedMGMFRMSpec, prior)
     prior isa GeneralizedPrior || throw(ArgumentError(
-        "correlated MGMFRM requires an explicit prior = Experimental.GeneralizedPrior(...); " *
+        "correlated MGMFRM requires an explicit prior = Models.GeneralizedPrior(...); " *
         "these are raw-coordinate scales, with correlated ability pairs and the specification's LKJ eta"))
     return _mgmfrm_free_latent_correlation_2d_logdensity(spec.base_spec;
         prior = _source_fixture_prior(prior), lkj_eta = spec.lkj_eta)
@@ -223,13 +223,14 @@ function fit_metadata(fit::_CorrelatedMGMFRMFit; view::Symbol = :full)
     return _recorded_mgmfrm_metadata(fit, checked; view)
 end
 
-function _recorded_mgmfrm_metadata(fit::_CorrelatedMGMFRMFit, checked; view::Symbol = :full)
+function _recorded_mgmfrm_metadata(fit::_CorrelatedMGMFRMFit, checked; view::Symbol = :full, legacy_status=false)
     record, run = checked.record, checked.record.run
     spec, data = record.spec, record.spec.data
+    status = legacy_status ? :experimental : _explicit_mgmfrm_regime(spec, 2).status
     metadata = (; family = :mgmfrm, model = checked.model,
         model_label = "Correlated MGMFRM (estimated loadings and consistency)",
-        status = :experimental, estimation_status = :experimental,
-        public_fit = true, experimental_public = true, fitting_available = true,
+        status, estimation_status = status,
+        public_fit = true, experimental_public = status === :experimental, fitting_available = true,
         dimensions = 2, dimension_labels = copy(spec.dimension_labels),
         q_matrix = _q_matrix_manifest(spec.q_matrix), item_structure = :between_item,
         thresholds = spec.thresholds, likelihood_scale = 1.7,
@@ -259,7 +260,7 @@ function _recorded_mgmfrm_metadata(fit::_CorrelatedMGMFRMFit, checked; view::Sym
             :fit_archive_manifest, :save_fit_cache, :load_fit_cache),
         scientific_acceptance = :not_established)
     return view === :full ? metadata : _public_reader_payload(metadata;
-        schema = "bayesianmgmfrm.fit_metadata_public.v1", family = :mgmfrm, stability = :experimental)
+        schema = "bayesianmgmfrm.fit_metadata_public.v1", family = :mgmfrm, stability = status)
 end
 
 function Base.show(io::IO, fit::_CorrelatedMGMFRMFit)
@@ -318,7 +319,8 @@ function _recorded_mgmfrm_diagnostics(checked; view::Symbol = :full,
         sampler_rows = run.sampler_rows,
         warmup_rows = checked.warmup_diagnostics))
     return view === :full ? deepcopy(value) : _public_reader_payload(value;
-        schema = "bayesianmgmfrm.diagnostics_public.v1", family = :mgmfrm, stability = :experimental)
+        schema = "bayesianmgmfrm.diagnostics_public.v1", family = :mgmfrm,
+        stability = _explicit_mgmfrm_regime(checked.record.spec, 2).status)
 end
 
 _fit_warmup_diagnostics(fit::_RecordedMGMFRMFit) =
@@ -338,8 +340,8 @@ end
 
 function _mgmfrm_correlated_2d_artifact_payload(fit::_RecordedMGMFRMFit, checked;
         include_draws::Bool, include_log_posterior::Bool, include_sampler_stats::Bool,
-        include_environment::Bool, include_packages::Bool, kwargs...)
-    metadata = _recorded_mgmfrm_metadata(fit, checked)
+        include_environment::Bool, include_packages::Bool, legacy_status=false, kwargs...)
+    metadata = _recorded_mgmfrm_metadata(fit, checked; legacy_status)
     diagnostic = _recorded_mgmfrm_diagnostics(checked; kwargs...)
     record, run = fit.record, fit.record.run
     policy = (; draws = _artifact_inclusion_flag(include_draws),
@@ -348,7 +350,7 @@ function _mgmfrm_correlated_2d_artifact_payload(fit::_RecordedMGMFRMFit, checked
         environment = _artifact_inclusion_flag(include_environment),
         package_status = _artifact_inclusion_flag(include_environment && include_packages))
     return (; schema = _recorded_mgmfrm_schemas(fit).artifact,
-        object = :fit_artifact, family = :mgmfrm, model = metadata.model, status = :experimental,
+        object = :fit_artifact, family = :mgmfrm, model = metadata.model, status = metadata.status,
         manifest = (; object = :fit, family = :mgmfrm, model = metadata.target_contract,
             fit = metadata, diagnostics = diagnostic.summary),
         diagnostics = diagnostic, posterior_summary = _recorded_mgmfrm_posterior_summary(
@@ -436,6 +438,7 @@ Base.@nospecializeinfer function _check_mgmfrm_correlated_2d_cache_record(@nospe
     (policy.environment === :included ? artifact.environment isa AbstractDict : artifact.environment === nothing) ||
         throw(ArgumentError("MGMFRM artifact environment policy mismatch at $path"))
     expected = _mgmfrm_correlated_2d_artifact_payload(record.fit, checked;
+        legacy_status = artifact.status === :experimental,
         include_draws = policy.draws === :included, include_log_posterior = policy.log_posterior === :included,
         include_sampler_stats = policy.sampler_stats === :included, include_environment = policy.environment === :included,
         include_packages = policy.package_status === :included)

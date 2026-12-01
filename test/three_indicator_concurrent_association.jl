@@ -3,9 +3,29 @@ using BayesianMGMFRM,Test,Random,LinearAlgebra
 using BayesianMGMFRM.GlassBox
 using BayesianMGMFRM.Legacy
 import ..ThreeIndicatorConcurrentChecks as Fixtures
-const C=BayesianMGMFRM.Experimental.ThreeIndicator.Concurrent
+const C=BayesianMGMFRM.Models.ThreeIndicator.Concurrent
 function checks()
     input=C.Input(Fixtures.fixture();source_sha256="a"^64)
+    @testset "Plackett row scratch across categories and precisions" begin
+        a = collect(-4.0:4.0)
+        b = [1.0, -0.4, 2.5]
+        workspace = C.Plackett.CellWorkspace(length(a), length(b))
+        for (k, l, ell) in ((1, 3, 0.0), (6, 1, -2.0), (1, 3, 40.0), (9, 2, 1.0))
+            expected = C.Plackett.cell(a, b, k, l, ell)
+            actual = C.Plackett.cell(a, b, k, l, ell, workspace)
+            @test actual == expected
+            if ell == 40
+                @test actual.bits > 53
+            end
+            reference = setprecision(BigFloat, 512) do
+                C.Plackett.rawcell(BigFloat.(a), BigFloat.(b), k, l, BigFloat(ell))
+            end
+            @test actual.lp ≈ Float64(reference.lp) atol=1e-9
+            @test actual.ge ≈ Float64(reference.ge) atol=1e-9
+            @test actual.ga ≈ Float64.(reference.ga) atol=1e-9
+            @test actual.gb ≈ Float64.(reference.gb) atol=1e-9
+        end
+    end
     @testset "Marginal-preserving concurrent association contract" begin
         for interaction in (:none,:diagonal,:full)
             t=getdesign(input;prior=:steps,interaction,association=:plackett,association_log_sd=1.)
@@ -31,7 +51,7 @@ function checks()
                 @test_throws ArgumentError load_report(saved.path;expected_sha256="0"^64)
             end
             plan=prepare_fit(t;ndraws=10,warmup=10,seed=1)
-            @test contract(C.B.Experimental.ThreeIndicator.ConcurrentWorkflow.check_plan(plan))==contract(t)
+            @test contract(C.B.Models.ThreeIndicator.ConcurrentWorkflow.check_plan(plan))==contract(t)
             @test event_probabilities(t,q;rows=[1]).probability_scope=="outcome_marginals"
             @test length(contrast(t,q).comparisons)==8
             reference=event_probabilities(t,q;panel=:eng_reference)
@@ -48,7 +68,7 @@ function checks()
     end
 end
 
-const T=BayesianMGMFRM.Experimental.ThreeIndicator
+const T=BayesianMGMFRM.Models.ThreeIndicator
 const P=T.ConcurrentPredictive
 const F=T.ConcurrentWorkflow
 const K=T.ConcurrentCoordinates

@@ -77,10 +77,12 @@ function _reference_shifts(side, p::PriorConfig, M::AbstractVector{Int})
         end
         u = [zero(T); cumsum(side[b_idx] .- steps_c)]
         phi_c = side[phi_offset + b_idx]
+        terms = similar(u, promote_type(eltype(u), Float64))
         for k in 0:m0
-            branch[k + 1] += _logsumexp_generic(
-                [u[l + 1] + phi_c * (k / m0 - 0.5) * (l / mc - 0.5) for l in 0:mc]
-            )
+            for l in 0:mc
+                terms[l + 1] = u[l + 1] + phi_c * (k / m0 - 0.5) * (l / mc - 0.5)
+            end
+            branch[k + 1] += _logsumexp_generic(terms)
         end
     end
     slope = (branch[m0 + 1] - branch[1]) / m0
@@ -158,17 +160,13 @@ function _unpack_facet(q_block, basis::FacetBasis, D::Int, L_fac::AbstractMatrix
     T = promote_type(eltype(q_block), eltype(L_fac))
     n = length(basis.perm)
     Q = reshape(q_block, n - 1, D)
-    M_mat = Matrix{T}(undef, n - 1, D)
-    Z_mat = Matrix{T}(undef, n - 1, D)
     invL = Matrix(inv(LowerTriangular(L_fac)))
-    Q_invLt = Q * invL'
-    Q_Lt = Q * L_fac'
+    Z_mat = Q * invL'
+    M_mat = Q * L_fac'
     @inbounds for c in 1:D, j in 1:(n - 1)
         if basis.cp_mask[j]
             M_mat[j, c] = Q[j, c]
-            Z_mat[j, c] = Q_invLt[j, c]
         else
-            M_mat[j, c] = Q_Lt[j, c]
             Z_mat[j, c] = Q[j, c]
         end
     end
@@ -301,18 +299,18 @@ function reparameterize_point(
     return out
 end
 
-function _scratch(M::AbstractVector{Int}, ::Type{T} = Float64) where {T}
-    D = length(M)
-    max_M = maximum(M)
-    max_bM = maximum(view(M, 2:D))
+function _likelihood_scratch(M, ::Type{T}) where {T}
     return (
-        u = zeros(T, max_M + 1, D),
-        cond = zeros(T, max_bM + 1, M[1] + 1, D - 1),
-        logs = zeros(T, M[1] + 1),
-        pm = zeros(T, max_M + 1, D),
-        edge = zeros(T, D - 1),
-        tmp = zeros(T, max_bM + 1),
+        u = Matrix{T}(undef, maximum(M) + 1, length(M)),
+        logs = Vector{T}(undef, M[1] + 1),
+        tmp = Vector{T}(undef, maximum(view(M, 2:length(M))) + 1),
     )
+end
+
+function _scratch(M::AbstractVector{Int}, ::Type{T} = Float64) where {T}
+    s = _likelihood_scratch(M, T)
+    return (; s..., cond = zeros(T, length(s.tmp), length(s.logs), length(M) - 1),
+            pm = similar(s.u), edge = zeros(T, length(M) - 1))
 end
 
 @inline function _lse_prefix(buf, len::Int)
@@ -327,18 +325,13 @@ end
     return vmax + log(den)
 end
 
-function _event_kernel!(s, eta, tau, phi, M::AbstractVector{Int})
+function _event_logpartition!(s, eta, tau, phi, M, cond=nothing)
     T = eltype(s.u)
     D = length(M)
     m0 = M[1]
     u = s.u
-    cond = s.cond
     logs = s.logs
-    pm = s.pm
-    edge = s.edge
     tmp = s.tmp
-    fill!(pm, zero(T))
-    fill!(edge, zero(T))
     @inbounds for c in 1:D
         u[1, c] = zero(T)
         for k in 1:M[c]
@@ -356,12 +349,23 @@ function _event_kernel!(s, eta, tau, phi, M::AbstractVector{Int})
             end
             zc = _lse_prefix(tmp, mc + 1)
             logs[k + 1] += zc
-            for l in 0:mc
-                cond[l + 1, k + 1, c - 1] = exp(tmp[l + 1] - zc)
+            if cond !== nothing
+                for l in 0:mc
+                    cond[l + 1, k + 1, c - 1] = exp(tmp[l + 1] - zc)
+                end
             end
         end
     end
-    z = _lse_prefix(logs, m0 + 1)
+    return _lse_prefix(logs, m0 + 1)
+end
+
+function _event_kernel!(s, eta, tau, phi, M::AbstractVector{Int})
+    (; logs, cond, pm, edge) = s
+    D = length(M)
+    m0 = M[1]
+    z = _event_logpartition!(s, eta, tau, phi, M, cond)
+    fill!(pm, zero(eltype(pm)))
+    fill!(edge, zero(eltype(edge)))
     @inbounds for k in 0:m0
         pk = exp(logs[k + 1] - z)
         pm[k + 1, 1] = pk
@@ -410,9 +414,9 @@ function _prior_and_jacobian!(g, m::StarModel, q, v)
     return val
 end
 
-function _accumulate_likelihood_value(m::StarModel, v)
+function _accumulate_likelihood_value(m::StarModel, v, pointwise=nothing)
     T = eltype(v.mu)
-    s = _scratch(m.M, T)
+    s = _likelihood_scratch(m.M, T)
     eta = zeros(T, m.D)
     m0 = m.M[1]
     val = zero(T)
@@ -422,7 +426,7 @@ function _accumulate_likelihood_value(m::StarModel, v)
         for c in 1:m.D
             eta[c] = v.mu[c] + v.A[i, c] - v.S[r, c]
         end
-        z = _event_kernel!(s, eta, v.tau, v.phi, m.M)
+        z = _event_logpartition!(s, eta, v.tau, v.phi, m.M)
         obs = zero(T)
         for c in 1:m.D
             obs += s.u[m.y[c, e] + 1, c]
@@ -430,7 +434,9 @@ function _accumulate_likelihood_value(m::StarModel, v)
         for c in 2:m.D
             obs += v.phi[c - 1] * (m.y[1, e] / m0 - 0.5) * (m.y[c, e] / m.M[c] - 0.5)
         end
-        val += obs - z
+        lp = obs - z
+        val += lp
+        isnothing(pointwise) || (pointwise[e] = lp)
     end
     return val
 end
@@ -621,7 +627,7 @@ function _safe_evaluate(
     b = _layout(m)
     all(x -> abs(tanh(x)) < 1, q[[collect(b.ci); collect(b.cr)]]) || return reject()
     all(x -> isfinite(exp(x)) && exp(x) > 0, q[[collect(b.si); collect(b.sr)]]) || return reject()
-    qf = Float64.(q)
+    qf = convert(Vector{Float64}, q)
     all(isfinite, _transport_reference(m, qf)) || return reject()
     val, grad = try
         evaluate_density_gradient(m, qf; likelihood, compute_gradient)
@@ -662,28 +668,10 @@ end
 Return the exact length-`N` vector of per-event conditional log-likelihoods at `q`.
 """
 function pointwise_loglikelihood(m::StarModel, q::AbstractVector{<:Real})
-    v = _coordinates(m, Float64.(q); raw_input = false)
-    N = length(m.entity)
-    m0 = m.M[1]
-    out = Vector{Float64}(undef, N)
-    s = _scratch(m.M, Float64)
-    eta = zeros(Float64, m.D)
-    @inbounds for e in 1:N
-        i = m.entity[e]
-        r = m.rater[e]
-        for c in 1:m.D
-            eta[c] = v.mu[c] + v.A[i, c] - v.S[r, c]
-        end
-        z = _event_kernel!(s, eta, v.tau, v.phi, m.M)
-        obs = 0.0
-        for c in 1:m.D
-            obs += s.u[m.y[c, e] + 1, c]
-        end
-        for c in 2:m.D
-            obs += v.phi[c - 1] * (m.y[1, e] / m0 - 0.5) * (m.y[c, e] / m.M[c] - 0.5)
-        end
-        out[e] = obs - z
-    end
+    qf = convert(Vector{Float64}, q)
+    v = _coordinates(m, qf)
+    out = Vector{Float64}(undef, length(m.entity))
+    _accumulate_likelihood_value(m, v, out)
     return out
 end
 

@@ -62,10 +62,10 @@ if get(ENV, "BAYESIANMGMFRM_NORMALIZED_FIT_SMOKE", "false") == "true"
         raw = target(3,Bool[1 0;1 0;0 1;0 1],model)
         initial = .02sin.(1:L.dimension(raw))
         events = NamedTuple[]
-        prior = B.Experimental.NormalizedMGMFRMPrior(; prior_model=model,
+        prior = B.Models.NormalizedMGMFRMPrior(; prior_model=model,
             B._mgmfrm_normalized_prior_record(raw).scales...,
             source_rater=model===:source ? 2 : nothing)
-        fit = B.Experimental.fit(raw.base.design.spec; prior, init=initial, record_warmup,
+        fit = B.Models.fit(raw.base.design.spec; prior, init=initial, record_warmup,
             sampling_coordinates=:orthogonal_person_mean_item_offset, chains=2,ndraws=12,warmup=10,
             max_depth=3,seed=26092802,init_jitter=.1, _sampling_observer=e->push!(events,e))
         result = B._recorded_mgmfrm_samples(fit)

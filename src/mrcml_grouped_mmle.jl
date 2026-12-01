@@ -21,6 +21,16 @@ function _population_parts(t, pop, weights)
     end
 end
 
+function _grouped_mmle_parts(t, pop, weights, quad)
+    # Strata use the same measurement patterns sequentially within one fit.
+    buffers = _mrcml_mmle_pattern_buffers(t.operator)
+    return map(_population_parts(t, pop, weights)) do part
+        scratch = _build_mrcml_mmle_scratch(part.op, length(part.persons), part.owner,
+            part.support, part.category, quad, buffers)
+        merge(part, (; scratch))
+    end
+end
+
 @inline _grouped_sd_slot(sr::UnitRange{Int}, grp::Int) = length(sr) == 1 ? first(sr) : sr[grp]
 
 function _grouped_mmle!(gradient,u::AbstractVector{TU},parts,quad,br,sr,offset) where {TU<:Real}

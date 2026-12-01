@@ -25,7 +25,7 @@ function _mgmfrm_correlated_2d_prior_bundle(spec::_CorrelatedMGMFRMSpec;
     raw = _mgmfrm_correlated_2d_prior_draws(target, ndraws, rng)
     direct = reduce(vcat, (permutedims(_guarded_generalized_direct_params(target.base,
         view(raw, d, target.blueprint.base_parameter_range))) for d in axes(raw, 1)))
-    _mgmfrm_direct_draws_for_prediction(target.base.design, direct, "Experimental.prior_predict")
+    _mgmfrm_direct_draws_for_prediction(target.base.design, direct, "Models.prior_predict")
     return (; target, raw, direct)
 end
 
@@ -87,7 +87,7 @@ function _mgmfrm_correlated_2d_prediction_bundle(fit::_CorrelatedMGMFRMFit, ndra
 end
 
 """
-    predictive_probabilities(fit::Experimental.CorrelatedMGMFRMFit;
+    predictive_probabilities(fit::Models.CorrelatedMGMFRMFit;
         ndraws = nothing, draw_indices = nothing, rng = Random.default_rng())
 
 Category probabilities conditional on each retained joint draw for the existing
@@ -105,7 +105,7 @@ function predictive_probabilities(fit::_RecordedMGMFRMFit;
 end
 
 """
-    posterior_predict(fit::Experimental.CorrelatedMGMFRMFit; kwargs...)
+    posterior_predict(fit::Models.CorrelatedMGMFRMFit; kwargs...)
 
 Simulate scores for the existing rating rows from joint posterior draws, using
 the draw-selection controls of `predictive_probabilities`. Entries use the saved
@@ -120,7 +120,7 @@ function posterior_predict(fit::_RecordedMGMFRMFit;
 end
 
 """
-    posterior_predictive_check(fit::Experimental.CorrelatedMGMFRMFit; kwargs...)
+    posterior_predictive_check(fit::Models.CorrelatedMGMFRMFit; kwargs...)
 
 Compare observed and replicated score summaries for the existing rating design.
 Uses the selection and RNG controls of `predictive_probabilities` and returns

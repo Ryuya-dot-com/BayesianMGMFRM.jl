@@ -6,7 +6,7 @@ one rater's assessment of it. The example constructs a model first; its `fit` ca
 starts MCMC. Shared verbs such as `load_fit` and `posterior_summary` dispatch to
 this model's reader and report functions.
 
-Use `BayesianMGMFRM.Experimental.JointRatings` when two criteria assess the same
+Use `BayesianMGMFRM.Models.JointRatings` when two criteria assess the same
 produced response and their dependence matters. For example, a learner answers
 a task, two raters assess that recording, and each assesses accuracy and fluency.
 The learner, physical task, recording, rating event and criterion have different
@@ -22,7 +22,7 @@ Start with the [model guide](experimental.md) for the broader model
 catalogue. This is one bounded composition, not a generic selector for every
 MFRM/GMFRM/MGMFRM, mixed-category, five-facet or three-dimensional model.
 
-The shared constructor `Experimental.joint_rating_spec(...; association=:none)`
+The shared constructor `Models.joint_rating_spec(...; association=:none)`
 selects this target. It supports fitting, design summaries and mathematical
 inspection. Shared `prior_draw`, `simulate`, and `prior_predictive_check` are
 not implemented for this route; their availability for `association=:star`
@@ -40,7 +40,7 @@ Its priors, target and sample files differ from the route described on this page
 
 ```julia
 using BayesianMGMFRM, JSON3
-const J = BayesianMGMFRM.Experimental.JointRatings
+const J = BayesianMGMFRM.Models.JointRatings
 
 J.contract()
 saved = load_fit("joint-samples.jls")
@@ -163,6 +163,39 @@ or adequate numerical precision for an application.
 
 ## Compare two people or raters within a criterion
 
+The Domain-Scoped operation is a difference between two observed people or
+two observed raters on one named criterion. Before fitting, inspect the
+allocation on the actual model:
+
+```julia
+audit = validate_design(model)
+audit.domain_scoped_regime   # operation, status, passed, reasons
+audit.allocation             # pair counts and rank for each criterion
+```
+
+The same person must contribute cross-criterion observations on different
+responses, and some responses must have both criteria. With one recording per
+speaker, for example, another rater of that recording cannot separate speaker
+covariance from recording covariance. Within each criterion, the person and
+rater indicators together must add all intended contrasts after adjustment
+for physical tasks and declared predictors. The rank check uses the observed
+allocation; a person assessed by only their own rater can confound the two.
+
+`passed` describes this structural screen. `identified=false` records a known
+covariance alias, and `identified=missing` leaves full ordinal identification
+unassessed. Pair counts include repeated ratings of the same people.
+After fitting, inspect the whole-fit diagnostics and the mean and interval
+endpoint MCSE for the requested difference. In two studied designs (binary
+and four-category), all 16 prespecified person/rater contrast summaries met
+their numerical precision criterion. Interval coverage in other panels and
+prediction for new responses require separate evidence.
+
+From the package source directory, run
+`julia --project=. test/joint_rating_allocation.jl` to reproduce the
+allocation checks on small, fully specified tables. The script counts pairs
+directly and exercises the one-recording-per-person counterexample, confounded
+raters and incomplete rating events. It uses no external data or MCMC.
+
 To ask how two speakers differ on one construct, subtract their coordinates
 within each joint posterior draw. Subtracting the endpoints of two marginal
 intervals does not give a credible interval for their difference.
@@ -261,6 +294,6 @@ The JSON request has exactly `operation` (`"predict"` or `"score"`),
 The example never fits a model or generates outcomes. Bring your own trusted
 samples and request; private or historical research samples are not bundled.
 
-In Julia, use `?BayesianMGMFRM.Experimental.JointRatings.predict` or
-`@doc BayesianMGMFRM.Experimental.JointRatings.score`. All entry points are
+In Julia, use `?BayesianMGMFRM.Models.JointRatings.predict` or
+`@doc BayesianMGMFRM.Models.JointRatings.score`. All entry points are
 listed in the [API reference](api-experimental.md#Joint-ratings).

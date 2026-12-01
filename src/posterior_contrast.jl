@@ -80,7 +80,7 @@ end
         chains, log_ratio=false, interval=0.90, rope=nothing)
 
 Compare two named model coordinates within a saved scalar `MFRMFit`, independent
-`MGMFRMFit` or `Experimental.NormalizedMGMFRMFit`. Use exact names from
+`MGMFRMFit` or `Models.NormalizedMGMFRMFit`. Use exact names from
 `BayesianMGMFRM.recovery_quantities(fit).rows`, including the dimension label
 for multidimensional abilities. `:difference` accepts two persons in the same dimension or two
 rater severities. `:log_ratio` accepts two positive rater consistencies. Other

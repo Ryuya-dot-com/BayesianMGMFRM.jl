@@ -2,7 +2,7 @@ module RecoveryStudySummaryChecks
 using BayesianMGMFRM, Test, Serialization
 using BayesianMGMFRM.Legacy: MFRMPrior
 const B = BayesianMGMFRM
-const P = B.Experimental.RecoveryPlanning
+const P = B.Models.RecoveryPlanning
 include("../examples/plan_mfrm_recovery.jl")
 seal(value; kwargs...) = B._prediction_seal(merge(Base.structdiff(value,(;content_hash=nothing)),(;kwargs...)))
 const UNKNOWN = (;status=:unresolved,evidence="Artificial fixture; independence not established")

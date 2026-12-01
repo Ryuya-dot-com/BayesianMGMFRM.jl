@@ -31,11 +31,10 @@ function _coordinate_gradient(t,q,v)
     for n in eachindex(t.data.score)
         c=ix.criterion[n];g=ix.threshold_group[c];y=t.data.score[n]
         location=row_location(t,v,n)
-        a[1]=0
-        for k in 2:K;a[k]=a[k-1]+location-v.steps[k-1,g];end
-        all(isfinite,a) || return rejected()
-        a.-=maximum(a);a.-=B._logsumexp(a)
-        total+=a[y+1];prob.=exp.(a)
+        mass = _pcm_normalizer!(a, prob, location, v.steps, g)
+        isfinite(mass) || return rejected()
+        total += a[y+1] - log(mass)
+        prob ./= mass
         score=Z(y)
         for k in 2:K;score-=(k-1)*prob[k];end
         person[c,ix.person[n]]+=score;task[c,ix.task[n]]-=score

@@ -22,7 +22,7 @@ println(validation)
 validation.passed || error("Resolve the data validation issues before fitting.")
 spec = mfrm_spec(data; family = :gmfrm, thresholds = :partial_credit,
     discrimination = :rater, validation_report = validation)
-println("Experimental scalar GMFRM: positive item discrimination and rater consistency; rater-specific steps.")
+println("Scalar GMFRM: positive item discrimination and rater consistency; rater-specific steps.")
 
 output_dir = mktempdir(mkpath("results/guarded_gmfrm"); prefix = "$(backend)-", cleanup = false)
 # Only CmdStan takes a compiled-model directory; each run gets a fresh one.
@@ -30,7 +30,7 @@ backend_options = backend === :cmdstan ?
     (; cmdstan_cache_dir = joinpath(output_dir, "cmdstan-build")) : (;)
 println("Output directory: ", relpath(output_dir))
 println("Short demonstration: 50 warmup + 50 retained draws per chain; not sufficient for inference.")
-fit_result = BayesianMGMFRM.Experimental.fit(spec; backend, ndraws = 50,
+fit_result = fit(spec; backend, ndraws = 50,
     warmup = 50, chains = 2, seed = 20260719, backend_options...)
 println(fit_result)
 check = diagnostics(fit_result; view = :public)

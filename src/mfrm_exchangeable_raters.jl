@@ -14,7 +14,7 @@ struct _ExchangeablePrior
 end
 
 function Base.show(io::IO, prior::_ExchangeablePrior)
-    print(io, "Experimental.ExchangeablePrior(rater_kernel_sd = ", prior.rater_kernel_sd,
+    print(io, "Models.ExchangeablePrior(rater_kernel_sd = ", prior.rater_kernel_sd,
         ", person_sd = ", prior.person_sd, ", item_sd = ", prior.item_sd,
         ", step_sd = ", prior.step_sd, ")")
 end

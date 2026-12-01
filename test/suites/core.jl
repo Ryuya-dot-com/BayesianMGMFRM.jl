@@ -449,8 +449,8 @@ end
     ladder = model_ladder()
     @test any(row -> row.family === :mfrm && row.estimation_status === :fit_supported, ladder)
     @test any(row -> row.family === :gmfrm &&
-        row.estimation_status === :experimental_public &&
-        row.experimental_public,
+        row.estimation_status === :fit_supported &&
+        !row.experimental_public,
         ladder)
     @test any(row -> row.family === :mgmfrm &&
         row.estimation_status === :experimental_public &&
@@ -634,7 +634,7 @@ end
     @test package_row.v0_1_1_position ===
         :narrow_auditable_workflow_not_generic_irt_replacement
     @test release_scope.summary.n_public_fit_surfaces == 5
-    @test release_scope.summary.n_guarded_experimental_surfaces == 4
+    @test release_scope.summary.n_guarded_experimental_surfaces == 3
     @test release_scope.summary.minimal_mfrm_fit_allowed
     @test release_scope.summary.scalar_gmfrm_guarded_fit_allowed
     @test release_scope.summary.fixed_q_mgmfrm_guarded_fit_allowed
@@ -667,7 +667,7 @@ end
             row.next_gate === :v0_1_2_fixed_q_productionization),
         release_scope.public_fit_surfaces)
     @test any(row -> row.surface === :scalar_gmfrm_guarded_experimental &&
-        row.entrypoint == "BayesianMGMFRM.Experimental.fit(spec)" &&
+        row.entrypoint == "BayesianMGMFRM.fit(spec)" &&
         row.legacy_entrypoint ==
             "BayesianMGMFRM.fit(spec; experimental = true)",
         release_scope.public_fit_surfaces)
@@ -981,7 +981,7 @@ end
     end
     structured_surfaces = Tuple(
         row.surface === :scalar_gmfrm_guarded_experimental ?
-            merge(row, (; experimental_public = false)) : row
+            merge(row, (; experimental_public = true)) : row
         for row in release_scope_with_evidence.public_fit_surfaces
     )
     structured_drift_scope = merge(
@@ -990,7 +990,7 @@ end
     )
     structured_drift_rows = BayesianMGMFRM._release_gate_manifest_rows(
         structured_drift_scope)
-    @test any(row -> row.target === :scalar_gmfrm_experimental_public &&
+    @test any(row -> row.target === :scalar_gmfrm_supported &&
         row.check === :manifest_consistency &&
         row.status === :failed,
         structured_drift_rows)
@@ -1611,8 +1611,8 @@ end
         row.components == (:fixed, :sum_to_zero),
         gmfrm_identification)
     @test model_manifest(gmfrm_spec).spec.scope === :planned_generalized_mfrm
-    @test model_manifest(gmfrm_spec).spec.status_policy.status_label === :specified_only
-    @test :public_fit in model_manifest(gmfrm_spec).spec.status_policy.blocked_claims
+    @test model_manifest(gmfrm_spec).spec.status_policy.status_label === :supported
+    @test :public_fit ∉ model_manifest(gmfrm_spec).spec.status_policy.blocked_claims
     @test :broad_generalized_fit in model_manifest(gmfrm_spec).spec.status_policy.blocked_claims
     gmfrm_multidimensional_error = argument_error_message() do
         mfrm_spec(
@@ -1779,8 +1779,8 @@ end
     @test gmfrm_layout.scope === :scalar_gmfrm_fit_ready_candidate
     @test gmfrm_layout.status === :internal_fit_ready_candidate
     @test gmfrm_layout.parameterization === :raw_to_constrained
-    @test gmfrm_layout.experimental_public
-    @test !gmfrm_layout.public_fit
+    @test !gmfrm_layout.experimental_public
+    @test gmfrm_layout.public_fit
     @test !gmfrm_layout.fit_ready
     @test gmfrm_layout.raw_parameter_names == gmfrm_fit_ready_blueprint.parameter_names
     @test gmfrm_layout.constrained_parameter_names ==
@@ -1806,15 +1806,15 @@ end
     @test gmfrm_item_discrimination_domain.prior_block === :log_item_discrimination
     @test gmfrm_item_discrimination_domain.prior === :lognormal_or_hierarchical
     @test !gmfrm_item_discrimination_domain.fit_ready
-    @test gmfrm_item_discrimination_domain.experimental_public
+    @test !gmfrm_item_discrimination_domain.experimental_public
     gmfrm_audit = model_surface_audit(gmfrm_spec)
     @test model_manifest(gmfrm_spec).spec.model_surface_audit == gmfrm_audit
     gmfrm_consistency_audit = only(filter(row ->
         row.block === :rater_consistency &&
         row.compiled_role === :discrimination_block,
         gmfrm_audit))
-    @test gmfrm_consistency_audit.current_status === :specified_only
-    @test !gmfrm_consistency_audit.public_fit
+    @test gmfrm_consistency_audit.current_status === :supported
+    @test gmfrm_consistency_audit.public_fit
     @test gmfrm_consistency_audit.source_symbol == "alpha_r"
     @test gmfrm_consistency_audit.direct_interpretation ==
         "positive rater consistency multiplier"
@@ -1822,7 +1822,7 @@ end
     @test gmfrm_consistency_audit.constraint === :positive
     @test gmfrm_consistency_audit.prior_scale === :log_consistency_sd
     @test gmfrm_consistency_audit.report_label === :rater_consistency
-    @test :public_fit in gmfrm_consistency_audit.blocked_claims
+    @test :public_fit ∉ gmfrm_consistency_audit.blocked_claims
     gmfrm_scoring_domain = only(filter(row ->
         row.compiled_role === :scoring_vector,
         gmfrm_domain))
@@ -2153,7 +2153,7 @@ end
     @test gmfrm_experimental_decision.experimental_public
     @test gmfrm_experimental_decision.fit_ready
     @test gmfrm_experimental_decision.proposed_entrypoint ==
-        "BayesianMGMFRM.Experimental.fit(spec)"
+        "BayesianMGMFRM.Models.fit(spec)"
     @test gmfrm_experimental_decision.legacy_entrypoint ==
         "BayesianMGMFRM.fit(spec; experimental = true)"
     @test gmfrm_experimental_decision.public_target_label ===
@@ -2513,7 +2513,7 @@ end
         row.status === :candidate_only,
         gmfrm_experimental_decision.accepted_candidate_options)
     @test any(row -> row.option === :entrypoint &&
-        row.value == "BayesianMGMFRM.Experimental.fit(spec)" &&
+        row.value == "BayesianMGMFRM.Models.fit(spec)" &&
         row.status === :enabled_guarded,
         gmfrm_experimental_decision.accepted_candidate_options)
     @test any(row -> row.option === :legacy_entrypoint &&
@@ -3255,9 +3255,8 @@ end
     @test_throws ArgumentError linear_predictor_values(gmfrm_preview, zeros(length(gmfrm_preview.parameter_names)))
     @test_throws ArgumentError predictive_probabilities(gmfrm_preview, zeros(1, length(gmfrm_preview.parameter_names)))
     @test_throws ArgumentError getdesign(gmfrm_spec)
-    @test_throws ArgumentError fit(gmfrm_spec; ndraws = 1, warmup = 0)
     gmfrm_experimental_fit = fit(gmfrm_spec;
-        experimental = true,
+        method = :nuts,
         ndraws = 4,
         warmup = 4,
         chains = 2,
@@ -3327,9 +3326,8 @@ end
         rng = MersenneTwister(20260629))) == 2
     gmfrm_experimental_metadata = fit_metadata(gmfrm_experimental_fit)
     @test gmfrm_experimental_metadata.public_fit
-    @test gmfrm_experimental_metadata.experimental_public
-    @test gmfrm_experimental_metadata.status_policy.status_label ===
-        :experimental_public
+    @test !gmfrm_experimental_metadata.experimental_public
+    @test gmfrm_experimental_metadata.status_policy.status_label === :supported
     @test :broad_generalized_fit in
         gmfrm_experimental_metadata.status_policy.blocked_claims
     @test gmfrm_experimental_metadata.scope === :scalar_gmfrm_fit_ready_candidate
@@ -3347,8 +3345,8 @@ end
     @test gmfrm_public_metadata.schema ==
         "bayesianmgmfrm.fit_metadata_public.v1"
     @test gmfrm_public_metadata.family === :gmfrm
-    @test gmfrm_public_metadata.stability === :experimental
-    @test gmfrm_public_metadata.estimation_status === :experimental
+    @test gmfrm_public_metadata.stability === :stable
+    @test gmfrm_public_metadata.estimation_status === :supported
     @test gmfrm_public_metadata.raw_parameter_names ==
         gmfrm_experimental_metadata.raw_parameter_names
     @test isempty(intersect(
@@ -3361,9 +3359,9 @@ end
         view = :unknown,
     )
     gmfrm_fit_audit = model_surface_audit(gmfrm_experimental_fit)
-    @test all(row -> row.current_status === :experimental_public,
+    @test all(row -> row.current_status === :supported,
         gmfrm_fit_audit)
-    @test all(row -> row.public_fit && row.experimental_public && row.fit_ready,
+    @test all(row -> row.public_fit && !row.experimental_public && row.fit_ready,
         gmfrm_fit_audit)
     @test any(row -> row.block === :rater_consistency &&
         row.raw_coordinate === :log_rater_consistency &&
@@ -3374,7 +3372,7 @@ end
     @test gmfrm_experimental_diagnostics.schema ==
         "bayesianmgmfrm.gmfrm_experimental_fit_diagnostics.v1"
     @test gmfrm_experimental_diagnostics.public_fit
-    @test gmfrm_experimental_diagnostics.experimental_public
+    @test !gmfrm_experimental_diagnostics.experimental_public
     @test gmfrm_experimental_diagnostics.parameter_layout.schema ==
         "bayesianmgmfrm.fit_ready_parameter_layout.v1"
     @test gmfrm_experimental_diagnostics.parameter_layout.raw_parameter_names ==
@@ -3398,7 +3396,7 @@ end
     @test gmfrm_public_diagnostics.schema ==
         "bayesianmgmfrm.diagnostics_public.v1"
     @test gmfrm_public_diagnostics.family === :gmfrm
-    @test gmfrm_public_diagnostics.stability === :experimental
+    @test gmfrm_public_diagnostics.stability === :stable
     @test public_portable_numeric_summary_matches(
         gmfrm_public_diagnostics.summary.raw_diagnostic_metrics,
         gmfrm_experimental_diagnostics.summary.raw_diagnostic_metrics,
@@ -3454,9 +3452,9 @@ end
     @test gmfrm_experimental_artifact.schema ==
         "bayesianmgmfrm.gmfrm_experimental_fit_artifact.v1"
     @test gmfrm_experimental_artifact.public_fit
-    @test gmfrm_experimental_artifact.experimental_public
+    @test !gmfrm_experimental_artifact.experimental_public
     @test gmfrm_experimental_artifact.entrypoint ==
-        "BayesianMGMFRM.Experimental.fit(spec)"
+        "BayesianMGMFRM.fit(spec)"
     @test gmfrm_experimental_artifact.legacy_entrypoint ==
         "BayesianMGMFRM.fit(spec; experimental = true)"
     @test gmfrm_experimental_artifact.reproducibility.diagnostic_policy.diagnostic_contract ===
@@ -3478,7 +3476,7 @@ end
     )
     @test gmfrm_public_artifact.schema ==
         "bayesianmgmfrm.fit_artifact_public.v1"
-    @test gmfrm_public_artifact.stability === :experimental
+    @test gmfrm_public_artifact.stability === :stable
     @test gmfrm_public_artifact.content_hash.value ==
         artifact_content_hash(gmfrm_public_artifact)
     @test :internal_target_constructor ∉ keys(gmfrm_public_artifact)
@@ -3489,9 +3487,9 @@ end
         gmfrm_experimental_fit;
         view = :public,
     )
-    @test all(row -> row.execution_status === :experimental &&
+    @test all(row -> row.execution_status === :stable &&
         row.fit_available &&
-        row.fit_entrypoint == "BayesianMGMFRM.Experimental.fit(spec)" &&
+        row.fit_entrypoint == "BayesianMGMFRM.fit(spec)" &&
         row.claim_scope === :scalar_rater_consistency_only &&
         :block_status ∉ keys(row),
         gmfrm_public_surface)
@@ -3559,7 +3557,7 @@ end
     gmfrm_public_report = fit_report_public(gmfrm_report)
     @test gmfrm_public_report.schema ==
         "bayesianmgmfrm.fit_report_public.v1"
-    @test gmfrm_public_report.status === :experimental
+    @test gmfrm_public_report.status === :supported
     @test gmfrm_public_report.source_report.content_hash ==
         BayesianMGMFRM._public_fit_report_content_hash_record(gmfrm_report).value
     @test gmfrm_report.category_functioning.status === :not_requested
@@ -3911,7 +3909,7 @@ end
     @test length(gmfrm_fit_recovery_direct) == length(gmfrm_params)
     @test all(row -> row.model_family === :gmfrm, gmfrm_fit_recovery_direct)
     @test all(row -> row.parameter_space === :direct, gmfrm_fit_recovery_direct)
-    @test all(row -> row.fit_ready && row.public_fit && row.experimental_public,
+    @test all(row -> row.fit_ready && row.public_fit && !row.experimental_public,
         gmfrm_fit_recovery_direct)
     @test maximum(abs(row.bias) for row in gmfrm_fit_recovery_direct) < 1e-12
     gmfrm_raw_truth = [
@@ -4433,7 +4431,7 @@ end
     @test mgmfrm_experimental_decision.experimental_public
     @test mgmfrm_experimental_decision.fit_ready
     @test mgmfrm_experimental_decision.proposed_entrypoint ==
-        "BayesianMGMFRM.Experimental.fit(spec)"
+        "BayesianMGMFRM.Models.fit(spec)"
     @test mgmfrm_experimental_decision.legacy_entrypoint ==
         "BayesianMGMFRM.fit(spec; experimental = true)"
     @test mgmfrm_experimental_decision.public_target_label ===
@@ -4551,7 +4549,7 @@ end
         row.value === :fixed_confirmatory,
         mgmfrm_experimental_decision.accepted_candidate_options)
     @test any(row -> row.option === :entrypoint &&
-        row.value == "BayesianMGMFRM.Experimental.fit(spec)" &&
+        row.value == "BayesianMGMFRM.Models.fit(spec)" &&
         row.status === :enabled_guarded_experimental,
         mgmfrm_experimental_decision.accepted_candidate_options)
     @test any(row -> row.option === :legacy_entrypoint &&
@@ -5504,7 +5502,7 @@ end
     @test mgmfrm_guarded_artifact.evidence_artifact_schema_policy.environment_policy.include_environment ===
         false
     @test mgmfrm_guarded_artifact.entrypoint ==
-        "BayesianMGMFRM.Experimental.fit(spec)"
+        "BayesianMGMFRM.Models.fit(spec)"
     @test mgmfrm_guarded_artifact.legacy_entrypoint ==
         "BayesianMGMFRM.fit(spec; experimental = true)"
     @test mgmfrm_guarded_artifact.guarded_local_entrypoint === :_fit_guarded_mgmfrm
@@ -5531,7 +5529,7 @@ end
     )
     @test all(row -> row.execution_status === :experimental &&
         row.fit_available &&
-        row.fit_entrypoint == "BayesianMGMFRM.Experimental.fit(spec)" &&
+        row.fit_entrypoint == "BayesianMGMFRM.Models.fit(spec)" &&
         row.claim_scope === :fixed_q_confirmatory_only &&
         :block_status ∉ keys(row),
         mgmfrm_public_surface)

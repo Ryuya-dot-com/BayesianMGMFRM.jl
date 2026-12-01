@@ -180,6 +180,13 @@ function _fair_reference_plan(basis, table)
     (; rows=plan, indices, groups, weights=w, categories=copy(cats))
 end
 
+function _fair_reference_expected_score(eta, alpha, scaled_steps, categories, sigma, quadrature)
+    isnothing(quadrature) && return _adjacent_expected_score(alpha * eta, scaled_steps, categories)
+    return sum(quadrature.weights[q] *
+        _adjacent_expected_score(alpha * (eta + sigma * quadrature.nodes[q]), scaled_steps, categories)
+        for q in eachindex(quadrature.nodes))
+end
+
 function _fair_reference_values(basis, plan, model_values, parameter_names;
         shared_effects=nothing, interaction_effects=nothing, quadrature=nothing)
     plan=_fair_reference_condition(basis,plan,interaction_effects)
@@ -198,52 +205,68 @@ function _fair_reference_values(basis, plan, model_values, parameter_names;
     S = size(model_values,1)
     all(isfinite,model_values) || throw(ArgumentError("nonfinite posterior coordinates"))
     scores = zeros(promote_type(eltype(model_values),Float64),S,length(basis.people))
-    nodes,weights = shared_effects === :marginal_new ? (quadrature.nodes,quadrature.weights) : ([0.],[1.])
-    for s in 1:S, j in eachindex(plan.weights)
-        shift = basis.intercept === nothing ? 0.0 : model_values[s,col[basis.intercept]]
-        for (k,b) in enumerate(basis.facets)
-            shift -= model_values[s,col[b.parameters[plan.indices[k][j]]]]
-        end
-        tau = [model_values[s,col[n]] for n in basis.steps[plan.groups[j]].parameters]
-        sigma = shared_effects === :marginal_new ? sqrt(sum((b.sd_parameter===nothing ? b.sd : model_values[s,col[b.sd_parameter]])^2 for b in shared)) : 0.
-        for (p,b) in enumerate(basis.people)
-            adjustment=plan.adjustments===nothing ? nothing : plan.adjustments[p][j]
-            person_shift=shift-(adjustment===nothing ? 0. : sum((model_values[s,col[n]] for n in adjustment.location);init=0.))
-            person_tau=adjustment===nothing ? tau : [tau[h]+sum((model_values[s,col[n]] for n in adjustment.steps[h]);init=0.) for h in eachindex(tau)]
-            alpha = 1.
-            eta = if generalized
-                i,r = plan.indices[1][j],plan.indices[2][j]
-                a = [model_values[s,col[n]] for n in basis.loadings[i]]
-                theta = [model_values[s,col[b.parameters[d]]] for d in basis.active_dims[i]]
-                c_r = model_values[s,col[basis.consistency[r]]]
-                if basis.item_slope_scope === :entire_linear_predictor
-                    alpha = basis.logit_scale * c_r * only(a)
-                    only(theta)+person_shift
-                else
-                    m_act = length(a)
-                    u_pi = if m_act == 1
-                        a[1] * theta[1]
-                    elseif Symbol(get(basis, :aggregation, :additive)) === :softmin
-                        kap = model_values[s, col[basis.softmin_kappa]]
-                        xs = -kap .* (a .* theta)
-                        mx = maximum(xs)
-                        -(mx + log(sum(exp.(xs .- mx))) - log(Float64(m_act))) / kap
-                    else
-                        acc = dot(a, theta)
-                        get(basis, :cross_loading_average, false) === true ? (acc / Float64(m_act)) : acc
-                    end
-                    if Symbol(get(basis, :rater_slope_scope, :entire_linear_predictor)) === :ability_only
-                        alpha = basis.logit_scale
-                        c_r * u_pi + person_shift
-                    else
-                        alpha = basis.logit_scale * c_r
-                        u_pi + person_shift
-                    end
-                end
-            else
-                model_values[s,col[b.parameter]] + person_shift
+    shared_effects === :marginal_new && isnothing(quadrature) &&
+        throw(ArgumentError("new shared effects require a quadrature rule"))
+    rule = shared_effects === :marginal_new ? quadrature : nothing
+    person_columns = generalized ? Int[] : [col[b.parameter] for b in basis.people]
+    step_columns = [[col[name] for name in group.parameters] for group in basis.steps]
+    steps = [Vector{eltype(model_values)}(undef, length(columns)) for columns in step_columns]
+    used_groups = unique(plan.groups)
+    for s in 1:S
+        # People and reference cells using the same threshold group share its draw.
+        for g in used_groups
+            for (h, column) in pairs(step_columns[g])
+                steps[g][h] = model_values[s, column]
             end
-            scores[s,p] += plan.weights[j] * sum(weights[q] * _adjacent_expected_score(alpha*(eta+sigma*nodes[q]),alpha.*person_tau,plan.categories) for q in eachindex(nodes))
+        end
+        sigma = shared_effects === :marginal_new ? sqrt(sum((b.sd_parameter===nothing ? b.sd : model_values[s,col[b.sd_parameter]])^2 for b in shared)) : 0.
+        for j in eachindex(plan.weights)
+            shift = basis.intercept === nothing ? 0.0 : model_values[s,col[basis.intercept]]
+            for (k,b) in enumerate(basis.facets)
+                shift -= model_values[s,col[b.parameters[plan.indices[k][j]]]]
+            end
+            tau = steps[plan.groups[j]]
+            for (p,b) in enumerate(basis.people)
+                adjustment=plan.adjustments===nothing ? nothing : plan.adjustments[p][j]
+                person_shift=shift-(adjustment===nothing ? 0. : sum((model_values[s,col[n]] for n in adjustment.location);init=0.))
+                person_tau=adjustment===nothing ? tau : [tau[h]+sum((model_values[s,col[n]] for n in adjustment.steps[h]);init=0.) for h in eachindex(tau)]
+                alpha = 1.
+                eta = if generalized
+                    i,r = plan.indices[1][j],plan.indices[2][j]
+                    a = [model_values[s,col[n]] for n in basis.loadings[i]]
+                    theta = [model_values[s,col[b.parameters[d]]] for d in basis.active_dims[i]]
+                    c_r = model_values[s,col[basis.consistency[r]]]
+                    if basis.item_slope_scope === :entire_linear_predictor
+                        alpha = basis.logit_scale * c_r * only(a)
+                        only(theta)+person_shift
+                    else
+                        m_act = length(a)
+                        u_pi = if m_act == 1
+                            a[1] * theta[1]
+                        elseif Symbol(get(basis, :aggregation, :additive)) === :softmin
+                            kap = model_values[s, col[basis.softmin_kappa]]
+                            xs = -kap .* (a .* theta)
+                            mx = maximum(xs)
+                            -(mx + log(sum(exp.(xs .- mx))) - log(Float64(m_act))) / kap
+                        else
+                            acc = dot(a, theta)
+                            get(basis, :cross_loading_average, false) === true ? (acc / Float64(m_act)) : acc
+                        end
+                        if Symbol(get(basis, :rater_slope_scope, :entire_linear_predictor)) === :ability_only
+                            alpha = basis.logit_scale
+                            c_r * u_pi + person_shift
+                        else
+                            alpha = basis.logit_scale * c_r
+                            u_pi + person_shift
+                        end
+                    end
+                else
+                    model_values[s,person_columns[p]] + person_shift
+                end
+                scaled_steps = generalized ? alpha .* person_tau : person_tau
+                scores[s,p] += plan.weights[j] * _fair_reference_expected_score(
+                    eta, alpha, scaled_steps, plan.categories, sigma, rule)
+            end
         end
     end
     scores
@@ -262,7 +285,7 @@ function _fair_reference_evaluate(basis,plan,values,names;shared_effects=nothing
     isfinite(quadrature_tolerance) && quadrature_tolerance>0 || throw(ArgumentError("quadrature_tolerance must be positive"))
     results=[_fair_reference_values(basis,plan,values,names;shared_effects,interaction_effects,
         quadrature=B.FrequentistMFRM.gauss_hermite_normal(n)) for n in quadrature_orders]
-    err=maximum(abs.(results[2]-results[1]))
+    err=maximum(abs(fine - coarse) for (fine, coarse) in zip(results[2], results[1]))
     err<=quadrature_tolerance || throw(ArgumentError("shared-effect quadrature difference $err exceeds $quadrature_tolerance; increase quadrature_orders"))
     (;values=results[2],integration=(;orders=collect(quadrature_orders),tolerance=quadrature_tolerance,max_score_difference=err))
 end
@@ -297,8 +320,8 @@ function _mrcml_fair_reference(t, f; reference_plan=nothing, level=.95, threshol
     m = fair_reference_draws(t,f.record.run.draws)
     evaluated = _fair_reference_evaluate(basis,plan,vcat(m.values,mean(m.values;dims=1)),m.names;
         shared_effects,interaction_effects,quadrature_orders,quadrature_tolerance)
-    values = evaluated.values[1:end-1,:]
-    plugin = vec(evaluated.values[end,:])
+    values = view(evaluated.values, 1:size(m.values,1), :)
+    plugin = view(evaluated.values, size(evaluated.values,1), :)
     chains = f.record.run.controls.chains
     rows = map(eachindex(basis.people)) do p
         b = basis.people[p]

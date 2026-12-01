@@ -2,7 +2,7 @@
     SamplingProgress(; io=stderr, path=nothing, interval=1.0)
 
 Track one AdvancedHMC fit with `fit(...; backend=:advancedhmc,
-progress=monitor)` or the shared `Experimental.fit` routes. Print a compact
+progress=monitor)` or the shared `Models.fit` routes. Print a compact
 bar to `io` (use `nothing` for silence) and optionally update a JSON file at
 `path`. The file must not already exist. Create a new monitor for each fit.
 

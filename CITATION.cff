@@ -16,5 +16,6 @@ keywords:
 abstract: >-
   BayesianMGMFRM.jl provides Bayesian many-facet Rasch measurement workflows in
   Julia, including long-format rating-data validation, design inspection,
-  minimal MFRM/RSM/PCM fitting, diagnostics, posterior predictive checks, and
-  guarded GMFRM/MGMFRM experimental paths.
+  estimation of one-dimensional MFRM/RSM/PCM and scalar GMFRM models,
+  fixed-Q MGMFRM estimation within documented design conditions,
+  diagnostics, and posterior predictive checks.

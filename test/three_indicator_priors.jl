@@ -2,7 +2,7 @@ module ThreeIndicatorPriorChecks
 using BayesianMGMFRM, Test, LinearAlgebra
 using BayesianMGMFRM: JSON3
 const B=BayesianMGMFRM
-const T=B.Experimental.ThreeIndicator
+const T=B.Models.ThreeIndicator
 const M=T.W.M
 include("../examples/three_indicator_fit.jl")
 

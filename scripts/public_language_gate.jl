@@ -86,10 +86,14 @@ const DEVELOPER_DOCUMENTATION_PAGES = (
 const PUBLIC_ROOT_FILES = (
     "README.md",
     "NEWS.md",
+    "CITATION.cff",
 )
 
 function _is_internal_root_roadmap(path::AbstractString)
+    # The public repository also has a root roadmap. Its title cannot exempt it.
+    root = dirname(path)
     isfile(path) || return false
+    isfile(joinpath(root, "AGENTS.md")) && isdir(joinpath(root, "docs", "internal")) || return false
     first_line = open(io -> eof(io) ? "" : readline(io), path)
     return startswith(strip(first_line), "# BayesianMGMFRM.jl — Internal Roadmap")
 end
@@ -103,7 +107,27 @@ const PRIVATE_IDENTIFIER_PATTERN =
 const MAINTENANCE_TOKEN_PATTERN =
     r"(?i)\b(?:source[\s_-]?fixture[A-Za-z0-9_]*|fixture[\s_-]?only|fixture[\s_-]?provenance|promotion[\s_-]?candidate|guarded[\s_-]?local[\s_-]?entrypoint|guarded[\s_-]?local[\s_-]?fit|experimental_public|next[\s_-]?gate|blocked[\s_-]?option|supported[\s_-]?surface|candidate[\s_-]?gates|caveat[\s_-]?docs[\s_-]?artifact|internal[\s_-]?target[\s_-]?constructor|internal[\s_-]?sampler[\s_-]?diagnostic[\s_-]?constructor|publication[\s_-]?or[\s_-]?registration[\s_-]?action|manual[\s_-]?publication[\s_-]?or[\s_-]?registration[\s_-]?by[\s_-]?user[\s_-]?only|manuscript[\s_-]?claims[\s_-]?allowed|public[\s_-]?claim[\s_-]?allowed|package[\s_-]?default[\s_-]?change)\b"
 
+# Match editorial plans in context so bibliographic DOIs and analyst reporting advice stay valid.
+const EDITORIAL_PLAN_RULE = (;
+    id = :editorial_planning,
+    pattern = r"""(?x)
+        (?i:\b(?:our\s+target\s+journal|target\s+journal(?=\s*:)|
+            (?:submit|submitting)\s+(?:our|the\s+package|this\s+software)\s+(?:software\s+)?(?:paper|manuscript|article)\s+to|
+            (?:paper|manuscript)\s+submission\s+(?:plan|deadline)|(?:prepar(?:e|ing)\s+for\s+)?submission\s+to\s+(?:the\s+)?journal|response\s+to\s+(?:the\s+)?reviewers)\b)
+        | \b[A-Z]{2,8}[\s`*_-]+(?i:(?:paper[\s-]+)?submission)\b | (?i:\bsubmission\s+to)\s+[A-Z]{2,8}\b
+        | [A-ZＡ-Ｚ]{2,8}[\s`*]*(?:誌\s*)?(?:へ|に)?(?:の)?投稿
+        | 投稿(?:予定誌|先候補)|査読(?:対応|者への回答)
+        """,
+    guidance = "describe the software and its evidence for readers",
+)
+
 const LANGUAGE_RULES = (
+    EDITORIAL_PLAN_RULE,
+    (;
+        id = :roadmap_work_order,
+        pattern = r"(?i)\b(?:foundation\s+delivery|mid-stream\s+interface\s+churn|model/prior/backend\s+roster|on\s+their\s+own\s+gates|automatically\s+commission\s+another\s+experiment)\b",
+        guidance = "describe the capability or uncertainty that matters to the reader",
+    ),
     (;
         id = :study_process_wording,
         pattern = r"(?i)\b(?:Stage[ -]+A|LD1[ab][0-9]*|MS[1-6]|MP1|P[123][-_][0-9]+|CR[1-8]|U4|frozen cohorts|execution-protocol authorization|attempt-complete evaluation-runner blocker|independent threshold review|recovery and coverage gates)\b",
@@ -126,7 +150,7 @@ const LANGUAGE_RULES = (
     ),
     (;
         id = :developer_artifact_path,
-        pattern = r"(?:docs/internal/|results/workflows/|test/fixtures/|scripts/generate_|artifacts/(?:uto_style|publication_grade))[^\s<]*",
+        pattern = r"(?:docs/(?:internal|history)/|\.\./(?:internal|history)/|\bAGENTS\.md\b|results/workflows/|test/fixtures/|scripts/generate_|artifacts/(?:uto_style|publication_grade))[^\s<]*",
         guidance = "describe the public evidence or workflow without its developer path",
     ),
     (;
@@ -335,7 +359,7 @@ function public_surface_paths(root::AbstractString)
                     for page in PUBLIC_DOCUMENTATION_PAGES])
     r_root = joinpath(normalized_root, "interfaces", "R", "BayesianMGMFRM")
     if isdir(r_root)
-        push!(paths, joinpath(r_root, "README.md"))
+        append!(paths, [joinpath(r_root, "README.md"), joinpath(r_root, "DESCRIPTION")])
         for (directory, _, files) in walkdir(joinpath(r_root, "man")), file in sort(files)
             endswith(file, ".Rd") && push!(paths, joinpath(directory, file))
         end
@@ -381,9 +405,11 @@ function documentation_asset_path_violations(root::AbstractString)
         guidance="retain source hashes and statistical results without working-directory paths"),)
     violations = NamedTuple[]
     for (directory, _, files) in walkdir(assets), file in files
-        splitext(file)[2] in (".json", ".txt") || continue
+        extension = lowercase(splitext(file)[2])
+        extension in (".json", ".txt", ".md", ".csv", ".tsv", ".svg") || continue
         path = joinpath(directory, file)
-        for hit in _language_rule_hits(read(path, String), rules)
+        asset_rules = extension in (".json", ".txt") ? (rules..., EDITORIAL_PLAN_RULE) : (EDITORIAL_PLAN_RULE,)
+        for hit in _language_rule_hits(read(path, String), asset_rules)
             push!(violations, (;hit...,path=relpath(path,root)))
         end
     end

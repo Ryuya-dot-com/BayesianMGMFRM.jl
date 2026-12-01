@@ -13,7 +13,7 @@ function check_annotations(directory)
         fixed = [prediction_fixed_fixture(kind; ndraws = 8).fit for kind in
             (:independent, :correlated, :exchangeable, :exchangeable_correlated)]
         record = F.synthetic_record(F.target())
-        correlated = B.Experimental.CorrelatedMGMFRMFit(record; expected_identity = record.target_identity)
+        correlated = B.Models.CorrelatedMGMFRMFit(record; expected_identity = record.target_identity)
         normalized = normalized_fixture(record)
         for fit in vcat(old, fixed, [correlated, normalized])
             for (plot, options) in ((B.plot_posterior, (; block = :rater)),
@@ -78,9 +78,9 @@ function check_annotations(directory)
         end
         for fit in fixed[1:2]
             r = fit.record
-            model = fit isa B.Experimental.CorrelatedMFRMFit ?
-                B.Experimental.correlated(r.base_spec; lkj_eta = r.prior.correlation.lkj_eta) : r.spec
-            check = B.Experimental.prior_predictive_check(model; ndraws = 8, rng = MersenneTwister(8))
+            model = fit isa B.Models.CorrelatedMFRMFit ?
+                B.Models.correlated(r.base_spec; lkj_eta = r.prior.correlation.lkj_eta) : r.spec
+            check = B.Models.prior_predictive_check(model; ndraws = 8, rng = MersenneTwister(8))
             for (plot, options) in ((B.plot_prior, (; block = :rater)), (B.plot_predictive, (;)))
                 io = IOBuffer(); figure = plot(check; options..., annotation_io = io)
                 note = String(take!(io))

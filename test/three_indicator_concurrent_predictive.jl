@@ -3,7 +3,7 @@ using BayesianMGMFRM, Test, Random, Statistics, JSON3
 using BayesianMGMFRM.GlassBox
 import ..ThreeIndicatorConcurrentChecks as Fixtures
 const B=BayesianMGMFRM
-const T=B.Experimental.ThreeIndicator
+const T=B.Models.ThreeIndicator
 const P=T.ConcurrentPredictive
 const F=T.ConcurrentWorkflow
 const R=T.ConcurrentReports

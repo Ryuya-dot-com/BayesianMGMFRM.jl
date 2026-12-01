@@ -118,10 +118,8 @@ outside that list are not rendered into the manual. Repository files are still
 public when included in a public Git repository.
 
 User-facing pages and Julia help should explain inputs, outputs, supported
-operations, assumptions and limitations. Describe unavailable functionality
-directly. Keep conversations, task assignments, approval records, changing
-work queues and machine-specific working paths out of distributed documents.
-Do not remove a scientific limitation merely to simplify wording.
+operations, assumptions and limitations. State which designs have been evaluated and link examples to files available
+in the distribution. Use relative paths that readers can follow in their checkout.
 
 ## Reproduce an analysis or historical study
 

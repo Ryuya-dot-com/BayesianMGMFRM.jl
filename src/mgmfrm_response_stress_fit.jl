@@ -93,7 +93,7 @@ function _mgmfrm_stress_default_fit(case, backend::Symbol,
         cmdstan_path,
         cmdstan_cache_dir,
     ) : NamedTuple()
-    return Experimental.fit(case.spec; common..., backend_options...)
+    return Models.fit(case.spec; common..., backend_options...)
 end
 
 function _mgmfrm_stress_diagnostic_total(rows, field::Symbol)

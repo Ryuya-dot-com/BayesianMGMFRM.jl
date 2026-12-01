@@ -5,7 +5,7 @@ using BayesianMGMFRM.Legacy
 include("../examples/synthetic_kfold_workflow.jl")
 
 function check_saved_workflow(directory)
-    B, E = BayesianMGMFRM, BayesianMGMFRM.Experimental
+    B, E = BayesianMGMFRM, BayesianMGMFRM.Models
     input = deserialize(joinpath(directory, "inputs.jls"))
     expected = deserialize(joinpath(directory, "comparison.jls"))
     @test isequal(replay_synthetic_kfold_workflow(directory), expected)

@@ -2,7 +2,7 @@ module MFRMRecoveryExample
 
 using BayesianMGMFRM, SHA
 using BayesianMGMFRM.Legacy: MFRMPrior
-const P = BayesianMGMFRM.Experimental.RecoveryPlanning
+const P = BayesianMGMFRM.Models.RecoveryPlanning
 
 """
     provenance(; manifest, project=Base.active_project())

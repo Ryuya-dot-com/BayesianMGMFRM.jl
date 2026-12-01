@@ -3,7 +3,7 @@ using Test, LinearAlgebra, Statistics
 import BayesianMGMFRM as B
 const L=B.LogDensityProblems
 const ForwardDiff=B.ForwardDiff
-const RG=B.Experimental.RaterGroupEffects
+const RG=B.Models.RaterGroupEffects
 function group_fixture(;K=3)
     rows=[(;person="p$p",rater="r$r",item="i$i",group=p<=3 ? "A" : "B",score=mod(p+r+i,K))
         for p in 1:8 for r in 1:3 for i in 1:3 if mod(p+2r+3i,7)!=0]
@@ -93,7 +93,7 @@ end
     @test_throws ArgumentError RG.model(make(map(x->x[keep],table));prior)
     @test_throws ArgumentError RG.model(B.FacetData(table;person=:person,rater=:rater,item=:item,score=:score,category_levels=0:2);prior)
     @test_throws ArgumentError RG.Prior(;merge(RG._prior(prior),(;group_mean_sd=0.))...)
-    @test :RaterGroupEffects in B.Experimental.surface_contract().reader_facing_bindings
+    @test :RaterGroupEffects in B.Models.surface_contract().reader_facing_bindings
 end
 
 end

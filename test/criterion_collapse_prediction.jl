@@ -1,7 +1,7 @@
 module CriterionCollapsePredictionChecks
 using BayesianMGMFRM, Test, Statistics, JSON3
 const B=BayesianMGMFRM
-const C=B.Experimental.CriterionCollapse
+const C=B.Models.CriterionCollapse
 include("fixtures/experimental_diagnostic_record.jl")
 
 # Independent enumeration over the persistent class AND every binary indicator.

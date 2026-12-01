@@ -45,7 +45,7 @@ function _generalized_slope_rows(fit; operation::Symbol=:summary,
     size(draws, 2) >= length(design.parameter_names) && all(isfinite, draws) ||
         throw(ArgumentError("model draws have invalid dimensions or nonfinite values"))
     gm = spec.family === :gmfrm
-    multiplier = gm ? 1.0 : 1.7
+    multiplier = _guarded_logit_scale(spec)
     loadings = gm ? reshape(collect(design.blocks[:item_discrimination]), :, 1) :
         _mgmfrm_source_loading_index_matrix(design)
     observed = Set(zip(data.item, data.rater))

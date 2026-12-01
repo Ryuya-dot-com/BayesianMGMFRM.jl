@@ -2,8 +2,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 Researchers coming from **`brms`**, **`rstan`**, **`cmdstanr`**, **`cmdstanpy`**,
 **`posterior`**, **`loo`**, and **`priorsense`** already know Hamiltonian Monte
@@ -99,7 +98,7 @@ steps) uniform across all NUTS routes:
 | --- | --- | --- | --- | --- |
 | **Minimal 1D MFRM / RSM / PCM** (`fit(BayesianMGMFRM.Legacy.FacetSpec / BayesianMGMFRM.Legacy.FacetDesign; backend = :advancedhmc \| :cmdstan \| :turing)`) | **`0.80`** | **`10`** | `chains = 1` (override to `>= 4`), `warmup = 1000`, `ndraws = 1000` | Fixed normal prior scales on an identified linear-logit manifold yield near-Gaussian posterior curvature, matching Stan's standard `0.80` optimality target. |
 | **Star-factorized multi-criterion association** (`fit(joint_rating_spec(...; association = :star))`) | **`0.85`** | **`10`** | `chains = 4`, `warmup` & `ndraws` required explicitly | Combines log-normal scale priors, LKJ Cholesky factors, and event-level residual association factors; `0.85` balances step size against moderate hierarchical curvature. |
-| **Generalized additive, explanatory, random-slope, bounded (`ZOIB`), count (`beta_binomial`), mixed-outcome, copula, 3D, drift, and mixture routes** (`fit(mfrm_spec(...))`, `Experimental.fit` candidates) | **`0.90`** | **`10`** | `chains`, `warmup`, `ndraws`, `seed` required explicitly (or `chains = 4` on `Concurrent`) | Hierarchical precision/scale parameters, random-slope LKJ Cholesky blocks, `ZOIB` boundary submodels, and `CriterionCollapse` mixtures induce funnel curvature; starting at `0.90` avoids routine first-pass divergences. Explicit iteration arguments prevent short pilot settings from being mistaken for substantive defaults. |
+| **Generalized additive, explanatory, random-slope, bounded (`ZOIB`), count (`beta_binomial`), mixed-outcome, copula, 3D, drift, and mixture routes** (`fit(mfrm_spec(...))`, `Models.fit` candidates) | **`0.90`** | **`10`** | `chains`, `warmup`, `ndraws`, `seed` required explicitly (or `chains = 4` on `Concurrent`) | Hierarchical precision/scale parameters, random-slope LKJ Cholesky blocks, `ZOIB` boundary submodels, and `CriterionCollapse` mixtures induce funnel curvature; starting at `0.90` avoids routine first-pass divergences. Explicit iteration arguments prevent short pilot settings from being mistaken for substantive defaults. |
 | **Custom Stan adapter** (`StanAdapter.fit_stan`) | **`0.90`** | **`10`** | `chains = 4`, `warmup = 1000`, `ndraws = 1000`, `seed` required | User-authored `.stan` measurement models typically contain hierarchical facets or non-standard priors; `0.90` matches standard hierarchical Stan practice and can be lowered (`0.80`) or raised (`0.95`–`0.99`) explicitly. |
 
 ## Diagnostics and Qualification Crosswalk (`CmdStan` / `posterior` ↔ `diagnostics` & `qualify`)
@@ -174,6 +173,10 @@ the focal estimands of your study.
      differences or declared `log_prior` / `alt_log_priors` columns in
      `StanAdapter`), flagging Pareto-$\hat{k} > 0.7$ cases as unreliable so
      high-dimensional prior shifts are refit directly rather than extrapolated.
+4. **Stan program and data (`make_stancode` / `make_standata` ↔ `stan_code` / `stan_data`):**
+   - With `using BayesianMGMFRM.GlassBox`, `stan_code(target)` returns the Stan
+     program and `stan_data(target)` its data for the same model and prior.
+     Write them to `.stan` and `.json` files to run CmdStan yourself.
 
 ## Side-by-Side Translation Example (`brms` → `BayesianMGMFRM.jl`)
 

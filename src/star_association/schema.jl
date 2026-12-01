@@ -761,6 +761,15 @@ function design_summary(m::StarModel; min_category_count::Int = 5)
     N = length(m.entity)
     ec = m.entity_basis.raw_counts
     rc = m.rater_basis.raw_counts
+    # Repeated assessments by one rater increase event counts but supply no
+    # second rater for separating entity effects from within-event association.
+    assignments = Set(zip(m.entity, m.rater))
+    raters_per_entity = zeros(Int, m.I)
+    entities_per_rater = zeros(Int, m.R)
+    for (entity, rater) in assignments
+        raters_per_entity[entity] += 1
+        entities_per_rater[rater] += 1
+    end
     comp = _bipartite_components(m.entity, m.rater, m.I, m.R)
     strata = [
         (;
@@ -799,6 +808,9 @@ function design_summary(m::StarModel; min_category_count::Int = 5)
         dimension = m.dim,
         basis_order = m.spec.basis_order,
         connectivity = (; comp.is_connected, comp.n_components, comp.components),
+        overlap = (; distinct_assignments=length(assignments),
+                     entities_with_multiple_raters=count(>=(2), raters_per_entity),
+                     raters_with_multiple_entities=count(>=(2), entities_per_rater)),
         entity_ratings = deg_stat(ec),
         rater_ratings = deg_stat(rc),
         rater_strata = strata,
@@ -832,6 +844,8 @@ function validate_design(
     end
     advisories = Symbol[]
     !summary.connectivity.is_connected && push!(advisories, :disconnected_design_prior_identified_only)
+    summary.overlap.entities_with_multiple_raters == 0 && push!(advisories, :no_entity_with_multiple_raters)
+    summary.overlap.raters_with_multiple_entities == 0 && push!(advisories, :no_rater_with_multiple_entities)
     summary.entity_ratings.zero_count > 0 && push!(advisories, :unobserved_entity_levels)
     summary.rater_ratings.zero_count > 0 && push!(advisories, :unobserved_rater_levels)
     any(r -> r.flag === :unused, summary.category_usage) && push!(advisories, :unused_score_categories)

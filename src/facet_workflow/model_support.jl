@@ -1,5 +1,5 @@
 const _EXPERIMENTAL_CANONICAL_ENTRYPOINT =
-    "BayesianMGMFRM.Experimental.fit(spec)"
+    "BayesianMGMFRM.Models.fit(spec)"
 const _EXPERIMENTAL_LEGACY_ENTRYPOINT =
     "BayesianMGMFRM.fit(spec; experimental = true)"
 
@@ -10,7 +10,7 @@ function _guarded_generalized_fit_capability(family::Symbol)
             scope = :scalar_gmfrm_guarded_experimental,
             minimum_dimensions = 1,
             maximum_dimensions = 1,
-            threshold_regimes = (:partial_credit,),
+            threshold_regimes = (:partial_credit, :rating_scale),
             spec_discrimination = (:rater,),
             requires_fixed_q = false,
             allows_validation_bias_terms = false,
@@ -86,7 +86,7 @@ function model_ladder(; view::Symbol = :full)
             experimental_public = true,
             identification = (:fixed_q_coefficients, :identity_latent_correlation,
                 :prior_anchored_locations, :sum_to_zero_raters, :item_step_constraints),
-            note = "fixed-coefficient multidimensional MFRM in unit logits through BayesianMGMFRM.Experimental.fit(spec)",
+            note = "fixed-coefficient multidimensional MFRM in unit logits through BayesianMGMFRM.Models.fit(spec)",
         ),
         (;
             family = :gmfrm,
@@ -96,11 +96,11 @@ function model_ladder(; view::Symbol = :full)
             spec_discrimination = gmfrm_capability.spec_discrimination,
             kernel_discrimination = gmfrm_capability.kernel_discrimination,
             threshold_regimes = gmfrm_capability.threshold_regimes,
-            estimation_status = :experimental_public,
+            estimation_status = :fit_supported,
             public_fit = true,
-            experimental_public = true,
+            experimental_public = false,
             identification = (:item_discrimination_product_constraint, :rater_consistency_positive, :rater_step_constraints),
-            note = "guarded scalar rater-consistency GMFRM through BayesianMGMFRM.Experimental.fit(spec)",
+            note = "scalar rater-consistency GMFRM through BayesianMGMFRM.fit(spec)",
         ),
         (;
             family = :mgmfrm,
@@ -114,7 +114,7 @@ function model_ladder(; view::Symbol = :full)
             public_fit = true,
             experimental_public = true,
             identification = (:fixed_confirmatory_q_mask, :identity_latent_correlation, :standard_normal_ability_scale, :positive_q_masked_loadings),
-            note = "guarded fixed-Q confirmatory MGMFRM through BayesianMGMFRM.Experimental.fit(spec)",
+            note = "guarded fixed-Q confirmatory MGMFRM through BayesianMGMFRM.Models.fit(spec)",
         ),
         (;
             family = :gmfrm,
@@ -150,7 +150,7 @@ function _public_model_ladder_row(row)
             stability = :stable,
             fit_available = true,
             entrypoint = "BayesianMGMFRM.fit(spec)",
-            claim_scope = :minimal_mfrm_rsm_pcm,
+            claim_scope = row.family === :gmfrm ? :scalar_rater_consistency_only : :minimal_mfrm_rsm_pcm,
         )
     elseif row.estimation_status === :experimental_public
         (;
@@ -223,7 +223,7 @@ function _release_scope_fit_surface_rows()
             family = :mfrm,
             scope = :correlated_fixed_coefficient_mfrm,
             status = :guarded_experimental_public,
-            entrypoint = "BayesianMGMFRM.Experimental.fit(BayesianMGMFRM.Experimental.correlated(spec))",
+            entrypoint = "BayesianMGMFRM.Models.fit(BayesianMGMFRM.Models.correlated(spec))",
             experimental_public = true,
             public_fit = true,
             claim_scope = :two_dimensional_between_item_fixed_coefficient_mfrm,
@@ -238,10 +238,10 @@ function _release_scope_fit_surface_rows()
             surface = :scalar_gmfrm_guarded_experimental,
             family = :gmfrm,
             scope = :scalar_gmfrm_fit_ready_candidate,
-            status = :guarded_experimental_public,
-            entrypoint = _EXPERIMENTAL_CANONICAL_ENTRYPOINT,
+            status = :public_fit_supported,
+            entrypoint = "BayesianMGMFRM.fit(spec)",
             legacy_entrypoint = _EXPERIMENTAL_LEGACY_ENTRYPOINT,
-            experimental_public = true,
+            experimental_public = false,
             public_fit = true,
             claim_scope = :guarded_scalar_rater_consistency_only,
             threshold_regimes = gmfrm_capability.threshold_regimes,
@@ -251,7 +251,7 @@ function _release_scope_fit_surface_rows()
             validation_bias_terms_allowed =
                 gmfrm_capability.allows_validation_bias_terms,
             completed_gate = :v0_1_1_generalized_refinement,
-            next_gate = :v0_1_2_fixed_q_productionization,
+            next_gate = :ordinary_supported_workflow,
             note = "guarded scalar rater-consistency GMFRM, without broader generalized claims",
         ),
         (;
@@ -370,7 +370,7 @@ function _status_policy_blocked_claims(family::Symbol, status_label::Symbol)
         :external_validation,
     ))
     family in (:gmfrm, :mgmfrm) &&
-        status_label in (:experimental_public, :specified_only, :blocked) &&
+        status_label in (:supported, :experimental_public, :specified_only, :blocked) &&
         push!(blocked, :broad_generalized_fit)
     family === :mgmfrm && push!(blocked, :sparse_mgmfrm_superiority)
     status_label in (:specified_only, :blocked) && push!(blocked, :public_fit)

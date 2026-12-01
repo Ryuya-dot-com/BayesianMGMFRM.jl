@@ -343,7 +343,7 @@ function _fit_report_direct_posterior(fit::Union{GMFRMFit,MGMFRMFit};
         (;
             rows,
             n_rows = length(rows),
-            interpretation = "Model coordinates after positive and identification transforms. The response multiplier is $(fit isa GMFRMFit ? 1.0 : 1.7); it is not absorbed into item discrimination or rater consistency. Use the optional effective_slopes section for their joint-draw adjacent-logit slopes.",
+            interpretation = "Model coordinates after positive and identification transforms. The response multiplier is $(_guarded_logit_scale(fit.design.spec)); it is not absorbed into item discrimination or rater consistency. Use the optional effective_slopes section for their joint-draw adjacent-logit slopes.",
         )
     end
 end
@@ -1269,7 +1269,7 @@ function fit_report(fit::_ModelComparisonFit;
         thresholds = fit.design.spec.thresholds,
         dimensions = fit.design.spec.dimensions,
         dimension_labels = copy(fit.design.spec.dimension_labels),
-        estimation_status = fit.design.spec.estimation_status,
+        estimation_status = manifest.status_policy.estimation_status,
         status_policy = manifest.status_policy,
         evidence_artifact_schema_policy = evidence_policy,
         report_policy = (;
@@ -2232,6 +2232,7 @@ end
 
 function _public_fit_report_status(value)
     status = _report_symbol_value(value)
+    status === :domain_scoped && return :domain_scoped
     status in (:fit_supported, :stable_public, :supported) && return :supported
     status in (:experimental_public, :guarded_local_fit, :experimental) &&
         return :experimental
@@ -2334,7 +2335,7 @@ function _check_public_fit_report_hash(report)
         throw(ArgumentError("invalid fit_report_public object label"))
     status = _report_symbol_value(_report_lookup(report, :status, missing))
     status isa Symbol &&
-        status in (:supported, :experimental, :not_supported, :unknown) ||
+        status in (:supported, :domain_scoped, :experimental, :not_supported, :unknown) ||
         throw(ArgumentError("invalid fit_report_public status label"))
     report_status = _report_lookup(report, :report_status,
         _FIT_REPORT_LOOKUP_MISSING)

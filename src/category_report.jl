@@ -98,7 +98,7 @@ function _category_report_steps(context)
     rows=NamedTuple[]
     for (owner_index,level) in pairs(levels), k in 1:length(data.category_levels)-1
         name = native_stable ? (contract.owner===:global ? "step[$k]" : "step[item=$level,$k]") :
-            "$(contract.owner)_step[$(contract.owner)=$level,m=$(k+1)]"
+            _source_step_name(contract.owner, level, k+1)
         haskey(lookup,name) || throw(ArgumentError("missing native category step: $name"))
         coordinate=lookup[name]
         push!(rows,(;owner=contract.owner,owner_index,owner_level=level,step=k,
@@ -168,7 +168,7 @@ function _category_profile_terms(context, steps, profile)
         if spec.family===:gmfrm
             a=lookup["item_discrimination[item=$(profile.item)]"]
             gamma=lookup["rater_consistency[rater=$(profile.rater)]"]
-            scale=a.values.*gamma.values; scale_fixed=a.fixed && gamma.fixed
+            scale=_guarded_logit_scale(spec).*a.values.*gamma.values; scale_fixed=a.fixed && gamma.fixed
         else
             scale=ones(S)
         end
@@ -186,7 +186,7 @@ function _category_profile_terms(context, steps, profile)
         scale=_model_family_category_contract(spec).implementation_scale_constant.*gamma.values
         scale_fixed=gamma.fixed
     end
-    owner=spec.family===:gmfrm ? :rater :
+    owner=spec.family===:gmfrm ? _gmfrm_step_owner(spec) :
         spec.dimensions==1 && spec.thresholds===:rating_scale ? :global : :item
     index=owner===:rater ? profile.rater_index : owner===:item ? profile.item_index : 1
     selected=filter(row->row.owner_index==index,steps)

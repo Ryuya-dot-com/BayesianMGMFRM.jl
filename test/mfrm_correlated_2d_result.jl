@@ -17,22 +17,22 @@ include("../scripts/public_language_gate.jl")
             category_levels = 0:(categories - 1))
         spec = mfrm_spec(data; family = :mfrm, dimensions = 2, thresholds = :partial_credit,
             q_matrix = Bool[1 0; 1 0; 0 1; 0 1], dimension_labels = ["First", "Second"])
-        correlated = B.Experimental.correlated(spec; lkj_eta = 3)
-        @test correlated isa B.Experimental.CorrelatedMFRMSpec
+        correlated = B.Models.correlated(spec; lkj_eta = 3)
+        @test correlated isa B.Models.CorrelatedMFRMSpec
         @test correlated.base_spec !== spec
         @test correlated.base_spec.q_matrix !== spec.q_matrix
-        @test B.Experimental.surface_contract(correlated).latent_correlation === :free_2d
-        @test B.Experimental.surface_contract(:mfrm).latent_correlation === :identity_fixed
+        @test B.Models.surface_contract(correlated).latent_correlation === :free_2d
+        @test B.Models.surface_contract(:mfrm).latent_correlation === :identity_fixed
         @test occursin("LKJ eta = 3", sprint(show, correlated))
-        @test_throws ArgumentError B.Experimental.correlated(spec; lkj_eta = 1.5)
-        @test_throws ArgumentError B.Experimental.fit(correlated; init = [NaN])
-        @test_throws ArgumentError B.Experimental.fit(correlated; backend = :turing)
-        @test_throws ArgumentError B.Experimental.fit(correlated; experimental = true)
+        @test_throws ArgumentError B.Models.correlated(spec; lkj_eta = 1.5)
+        @test_throws ArgumentError B.Models.fit(correlated; init = [NaN])
+        @test_throws ArgumentError B.Models.fit(correlated; backend = :turing)
+        @test_throws ArgumentError B.Models.fit(correlated; experimental = true)
         bad = deepcopy(spec); bad.q_matrix[1,2] = true
-        @test_throws ArgumentError B.Experimental.correlated(bad)
+        @test_throws ArgumentError B.Models.correlated(bad)
         # The copied design is also revalidated at fit time, before any sampler runs.
         changed = deepcopy(correlated); changed.base_spec.q_matrix[1,2] = true
-        @test_throws ArgumentError B.Experimental.fit(changed)
+        @test_throws ArgumentError B.Models.fit(changed)
         @test spec.q_matrix == Bool[1 0; 1 0; 0 1; 0 1]
         target = B._MFRMFixedQCorrelated2DLogDensity(spec; prior = MFRMPrior(), lkj_eta = 3)
         initial = initial_params(target)

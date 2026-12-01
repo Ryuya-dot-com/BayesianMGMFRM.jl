@@ -20,7 +20,7 @@ not accept this concurrent target.
 using BayesianMGMFRM, SHA
 using BayesianMGMFRM.GlassBox
 using BayesianMGMFRM.Legacy
-T = BayesianMGMFRM.Experimental.ThreeIndicator
+T = BayesianMGMFRM.Models.ThreeIndicator
 # rows is a labelled row iterator, for example CSV.File(path).
 input = T.ConcurrentInput(rows; source_sha256=bytes2hex(sha256(read(path))))
 target = getdesign(input; prior=:steps, interaction=:full)
@@ -200,7 +200,7 @@ requires a new target/fit, not relabelling existing posterior draws.
 all numerical priors. This independent reference currently requires
 `interaction=:full`; it does not compile/run Stan or import its posterior draws.
 Finite density/gradient agreement verifies implementation, not posterior agreement,
-prior suitability or scientific acceptance.
+prior suitability or predictive adequacy.
 
 `interaction=:none` omits the listener×word term. `:diagonal` and `:full` add a
 persistent raw pair vector with diagonal or full three-outcome covariance.
@@ -498,8 +498,8 @@ point separately when reproduction is needed. `save_report` refuses overwrites
 and checks content and semantic consistency. `load_report` requires the separate
 SHA-256 receipt and preserves the original producer metadata. A checksum detects
 changes; it does not authenticate a producer or establish statistical validity.
-A successful fixed-point calculation is not a fit, posterior contrast or scientific
-acceptance. Use the concurrent fitted workflow below to obtain joint draws and
+The probabilities here are conditional on the supplied parameter values.
+Use the concurrent fitted workflow below to obtain joint draws and
 assess their numerical precision. Raw population-component reconstruction remains
 separate and unavailable.
 

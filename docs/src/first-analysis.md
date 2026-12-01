@@ -23,31 +23,10 @@ three raters, and ordered scores 0–3**. Higher scores mean better performance.
 The raters have overlapping assignments, allowing their severity to be compared.
 These are teaching data, not evidence about real raters or a recommended sample size.
 
-We use the standard **one-dimensional isometric partial-credit MFRM**
-(`prior = :default`):
-
-- **Isometric sum-to-zero facets and steps:** Item difficulties, rater
-  severities, and item-specific category steps use orthonormal Helmert
-  sum-to-zero bases with marginal prior SD `1.0` for every level. This
-  representation is invariant to the alphabetical order of facet labels and
-  avoids treating an arbitrary first rater (`R1`) or first item (`I1`) as a
-  zero-error reference.
-- **Estimated cohort location and person spread:** Overall cohort location is
-  absorbed by `population_mean ~ Normal(0, 2.5)` and person ability spread by
-  the zero-supporting scale prior `residual_sd[person] ~ HalfNormal(1.0)`.
-  Estimating both avoids the over-anchored ceiling/floor sign-reversal collapse
-  that arises when both facet references and the person origin are fixed at
-  zero, and substantially reduces rater-contrast overestimation when person
-  spread is small. Mild residual undercoverage can still remain if true person
-  variance is literally zero, so check prior sensitivity when true ability
-  spread may be near zero.
-- **Transparent prior implications:** Before fitting, inspect
-  `design_summary(spec).prior_summary`. On a zero-sum isometric block of
-  ``L`` levels with marginal SD ``1.0``, the implied prior SD for any pairwise
-  difference is ``\sqrt{2L/(L-1)}`` — here **`1.732` logits** for three raters
-  and **`1.633` logits** for four items. Always check prior sensitivity when
-  true ability spread may be near zero, scores cluster near the floor or
-  ceiling, or a facet has few levels.
+The model allows tasks to differ in difficulty and judges to differ in
+severity. It estimates each judge's severity relative to the average of the
+three judges. The comparison we want is the difference between two of them.
+Continue to step 3 to read the saved result, or fit the model below.
 
 ## 2. Run the analysis
 
@@ -229,6 +208,34 @@ specification (`prior = :default`) for unanchored 1D ratings. To adapt it to
 your own CSV table, continue with
 [reading and validating your rating table](data-validation.md#import-csv) and
 [choosing and checking priors](bayesian-workflow.md#3.-Check-Prior-Implications).
+
+### How the model sets the scale and priors
+
+We use the standard **one-dimensional isometric partial-credit MFRM**
+(`prior = :default`):
+
+- **Isometric sum-to-zero facets and steps:** Item difficulties, rater
+  severities, and item-specific category steps use orthonormal Helmert
+  sum-to-zero bases with marginal prior SD `1.0` for every level. This
+  representation is invariant to the alphabetical order of facet labels and
+  avoids treating an arbitrary first rater (`R1`) or first item (`I1`) as a
+  zero-error reference.
+- **Estimated cohort location and person spread:** Overall cohort location is
+  absorbed by `population_mean ~ Normal(0, 2.5)` and person ability spread by
+  the zero-supporting scale prior `residual_sd[person] ~ HalfNormal(1.0)`.
+  Estimating both avoids the over-anchored ceiling/floor sign-reversal collapse
+  that arises when both facet references and the person origin are fixed at
+  zero, and substantially reduces rater-contrast overestimation when person
+  spread is small. Mild residual undercoverage can still remain if true person
+  variance is literally zero, so check prior sensitivity when true ability
+  spread may be near zero.
+- **Transparent prior implications:** Before fitting, inspect
+  `design_summary(spec).prior_summary`. On a zero-sum isometric block of
+  ``L`` levels with marginal SD ``1.0``, the implied prior SD for any pairwise
+  difference is ``\sqrt{2L/(L-1)}`` — here **`1.732` logits** for three raters
+  and **`1.633` logits** for four items. Always check prior sensitivity when
+  true ability spread may be near zero, scores cluster near the floor or
+  ceiling, or a facet has few levels.
 
 ## Legacy reference-coded (`R1 = 0`, `I1 = 0`) walkthrough note
 

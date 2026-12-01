@@ -19,7 +19,7 @@ function specification(R=3, K=4; D=2, mixed=false, labels=1:R)
     return mfrm_spec(data; dimensions=D, q_matrix=q)
 end
 target(spec, correlated; scales=SCALES) = B._MFRMExchangeableRatersLogDensity(
-    correlated ? B.Experimental.correlated(spec; lkj_eta=3) : spec; scales)
+    correlated ? B.Models.correlated(spec; lkj_eta=3) : spec; scales)
 reference(t) = B._mfrm_exchangeable_rater_reference(t)
 pointwise(t,x) = B._mfrm_fixed_q_pointwise(reference(t), x[1:LD.dimension(reference(t))])
 
@@ -90,7 +90,7 @@ end
 @testset "distinct persisted target identities and input guards" begin
     spec = specification()
     for correlated in (false,true)
-        declared = correlated ? B.Experimental.correlated(spec;lkj_eta=3) : spec
+        declared = correlated ? B.Models.correlated(spec;lkj_eta=3) : spec
         t = target(spec,correlated)
         record = B._mfrm_exchangeable_rater_record(t)
         identity = B._mfrm_exchangeable_rater_identity(t)

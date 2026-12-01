@@ -2,8 +2,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 For the first example and its figures, use [Your First Rating Analysis](first-analysis.md).
 This guide explains individual API operations and decisions for adapting an
@@ -191,7 +190,7 @@ population SD.
 | --- | --- |
 | Standard unanchored 1D MFRM | `prior = :default`; inspect the population and isometric facet/step prior summary. |
 | Customized additive/population model | Explicit `prior_sd`, population and intercept settings as documented in [additive facets](additive-facets.md) and [equating](equating-and-populations.md). |
-| Scale-identified GMFRM/MGMFRM | `prior = :default` or an explicit `Experimental.ScaleIdentifiedMGMFRMPrior`; keep loading identification separate from the estimated ability spread. |
+| Scale-identified GMFRM/MGMFRM | `prior = :default` or an explicit `Models.ScaleIdentifiedMGMFRMPrior`; keep loading identification separate from the estimated ability spread. |
 | Historical reference-coded fits | Use the matching legacy model and prior; do not transfer its coordinate SDs unchanged to a centered model. |
 
 Prior widths on free coordinates, centered facet levels, pairwise contrasts and
@@ -298,7 +297,7 @@ Interpret the returned flag within its stated scope:
 | Result | Meaning of a passing gate | Precision still to assess |
 | --- | --- | --- |
 | Common fit or supported NamedTuple | `qualified`: whole-fit parameter diagnostics and complete sampler telemetry, under requested thresholds. `focal_precision_qualification=:not_assessed`. | MCSE of the means, interval endpoints, contrasts, decisions and probabilities used in the analysis. |
-| Star | `result.numerically_qualified`: raw/transformed diagnostics, complete sampler telemetry and the named `result.focal_parameters` pass. The focal quantities are finite-entity root/branch correlations, with mean and 95% interval-endpoint MCSE limits. | Other population correlations, residual-association parameters, contrasts, ranks, event probabilities and any different interval endpoints. |
+| Star | `result.numerically_qualified`: raw/transformed diagnostics, complete sampler telemetry and the named `result.focal_parameters` pass. The default checks finite-entity root/branch correlations. Select `focal_quantity=:event_association` for the free within-event coefficients. Both choices check mean and 95% interval-endpoint MCSE. | Quantities outside the selected set, including population correlations, contrasts, ranks, event probabilities and any different interval endpoints. |
 
 For Star, `rhat_max`, `ess_min`, and `ebfmi_min` remain aliases of the common
 controls; supplying both spellings for one control is an error. Its

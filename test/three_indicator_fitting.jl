@@ -2,7 +2,7 @@ module ThreeIndicatorFittingChecks
 using BayesianMGMFRM, Test, Serialization, LinearAlgebra
 using BayesianMGMFRM: JSON3
 const B=BayesianMGMFRM
-const T=B.Experimental.ThreeIndicator
+const T=B.Models.ThreeIndicator
 const W=T.W
 const M=W.M
 const CALLS=Int[]

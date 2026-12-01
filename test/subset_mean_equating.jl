@@ -95,3 +95,96 @@ using Distributions: Normal, LogNormal
     @test only(both.spec_record.fixed_calibration.dimensions).free_locations==3
     @test both.spec_record.fixed_calibration.anchors[1].level=="e"
 end
+
+@testset "MMLE subset reference, original-scale covariance and persistence" begin
+    ids = ["a","b","c","d","e"]
+    table = (person=repeat(1:20,inner=5),item=repeat(ids,20),
+             score=[mod(3p+2i+p*i,7) % 3 for p in 1:20 for i in 1:5])
+    options = (person=:person,score=:score,facets=(item=:item,),category_levels=0:2,prior=:none)
+    steps = (owner=:global,values=Dict(:global=>Dict(1=>-.3,2=>.3)))
+    specification(levels,value) = mfrm_spec(table;options...,fixed_calibration=(
+        groups=[(block=:item,levels,mean=value)],steps))
+    settings = (method=:mmle,estimate_mean=true,population_sd=1.,quad_points=61)
+    reference = fit(specification(ids,0.);settings...)
+    shifted = fit(specification(["c","a","b"],.4);settings...)
+    @test qualify(reference).qualified && qualify(shifted).qualified
+    a, b = reference.record, shifted.record
+    # Effective difficulties on a zero-mean population scale and their joint covariance.
+    gamma = a.full_parameters[1:5] .- a.summary.population_mean
+    transform = hcat(Matrix(a.mrcml_operator.J_model[1:5,:]),-ones(5))
+    covariance = transform * a.covariance.free_covariance * transform'
+    weights = [1.,1.,1.,0.,0.]/3
+    delta = .4 - dot(weights,gamma)
+    projection = I - ones(5)*weights'
+    @test b.summary.population_mean ≈ delta atol=1e-7
+    @test b.summary.population_mean_se ≈ sqrt(dot(weights,covariance*weights)) atol=1e-7
+    @test b.full_parameters[1:5] ≈ gamma .+ delta atol=1e-7
+    @test b.covariance.matrix[1:5,1:5] ≈ projection*covariance*projection' atol=1e-7
+    @test b.summary.deviance ≈ a.summary.deviance atol=1e-7
+    @test abs(dot(weights,b.full_parameters[1:5])-.4) < 1e-12
+    @test norm(b.covariance.matrix[1:5,1:5]*weights) < 1e-12
+    baseline = Dict(zip(ids,a.full_parameters[1:5]))
+    report = anchor_linking_summary(table,shifted;block=:item,reference=baseline)
+    @test report.mode === :group_constraint && report.panel.status === :estimated
+    @test report.panel.summary.estimate ≈ delta atol=1e-7
+    @test report.panel.summary.se == b.summary.population_mean_se
+    @test only(report.groups).member_free_df == 2
+    @test report.common_reference_shift === :confounded_with_panel_location
+    permuted = map(reverse,table)
+    alternative = mfrm_spec(permuted;options...,fixed_calibration=(
+        groups=[(block=:item,levels=["b","a","c"],sum=1.2)],steps))
+    reordered = fit(alternative;settings...)
+    @test qualify(reordered).qualified
+    @test design_summary(reordered).population_mean ≈ delta atol=1e-7
+    @test design_summary(reordered).population_mean_se ≈ b.summary.population_mean_se atol=1e-7
+    mktempdir() do dir
+        native = joinpath(dir,"fit.jls")
+        save_fit(native,shifted)
+        restored = load_fit(native)
+        @test isequal(design_summary(restored),design_summary(shifted))
+        @test isequal(anchor_linking_summary(table,restored;block=:item,reference=baseline),report)
+        receipt = save_report(joinpath(dir,"link.json"),report;return_receipt=true)
+        portable = load_report(receipt.path;expected_sha256=receipt.sha256)
+        @test portable.panel.summary.estimate == report.panel.summary.estimate
+        @test portable.panel.summary.se == report.panel.summary.se
+        @test portable.panel.summary.lower == report.panel.summary.lower
+        @test portable.panel.summary.upper == report.panel.summary.upper
+        @test only(portable.groups).levels == only(report.groups).levels
+        @test Set(only(portable.groups).levels) == Set(["c","a","b"])
+        @test only(portable.groups).value == .4
+    end
+end
+
+@testset "Independent source subset mean, covariance and interval" begin
+    ids = ["a","b","c","d","e"]
+    source_data = (person=repeat(1:20,inner=5),item=repeat(ids,20),
+                   score=[mod(3p+2i+p*i,7)%3 for p in 1:20 for i in 1:5])
+    receiving_data = merge(source_data,(score=[mod(2p+3i+p*i,11)%3 for p in 1:20 for i in 1:5],))
+    levels = ["c","a","b"]
+    options = (person=:person,score=:score,facets=(item=:item,),category_levels=0:2,prior=:none)
+    settings = (method=:mmle,estimate_mean=true,population_sd=1.,quad_points=61)
+    fixed = (groups=[(block=:item,levels=ids,mean=.8)],steps=(owner=:global,values=Dict(:global=>Dict(1=>-.3,2=>.3))))
+    source = fit(mfrm_spec(source_data;options...,fixed_calibration=fixed);settings...)
+    ref = anchor_linking_summary(source;block=:item,levels)
+    receiving = fit(mfrm_spec(receiving_data;options...,fixed_calibration=ref.fixed_calibration);settings...)
+    report = anchor_linking_summary(source,receiving;block=:item,levels,independent_panels=true)
+    r = source.record
+    T = hcat(Matrix(r.mrcml_operator.J_model[1:5,:]),-ones(5))
+    V = T*r.covariance.free_covariance*T'
+    @test ref.reference_variance ≈ sum(V[1:3,1:3])/9
+    @test ref.reference_mean ≈ mean(r.full_parameters[1:3])-r.summary.population_mean
+    s = design_summary(receiving)
+    @test report.panel.summary.estimate ≈ s.population_mean atol=1e-10
+    @test report.panel.conditional.se ≈ s.population_mean_se
+    @test report.panel.summary.se ≈ hypot(s.population_mean_se,ref.reference_se)
+    @test_throws ArgumentError anchor_linking_summary(source,source;block=:item,levels,independent_panels=true)
+    @test_throws ArgumentError anchor_linking_summary(source,receiving;block=:item,levels,independent_panels=false)
+    @test_throws ArgumentError anchor_linking_summary(source;block=:item,levels=["unknown"])
+    mktempdir() do dir
+        receipt = save_report(joinpath(dir,"comparison.json"),report;return_receipt=true)
+        restored = load_report(receipt.path;expected_sha256=receipt.sha256)
+        @test collect(restored.levels)==levels
+        @test restored.panel.summary.upper == report.panel.summary.upper
+        @test restored.panel.conditional.se == report.panel.conditional.se
+    end
+end

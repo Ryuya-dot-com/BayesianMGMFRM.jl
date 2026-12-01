@@ -9,7 +9,7 @@ they are not recommended application priors. Duplicate observations let a caller
 prepare an existing-level K-fold split without dropping any facet levels.
 """
 function mean_profile_example()
-    E=BayesianMGMFRM.Experimental
+    E=BayesianMGMFRM.Models
     cells=[(p,i,r) for p in 1:3 for i in ("Clarity","Accuracy") for r in ("A","B") for repeat in 1:2]
     data=FacetData((;person=first.(cells),item=getindex.(cells,2),rater=last.(cells),
         score=[mod(p+(i=="Clarity")+(r=="A"),3) for (p,i,r) in cells]);

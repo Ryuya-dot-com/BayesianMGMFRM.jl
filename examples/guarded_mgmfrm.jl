@@ -36,7 +36,7 @@ backend_options = backend === :cmdstan ?
     (; cmdstan_cache_dir = joinpath(output_dir, "cmdstan-build")) : (;)
 println("Output directory: ", relpath(output_dir))
 println("Short demonstration: 50 warmup + 50 retained draws per chain; not sufficient for inference.")
-fit_result = BayesianMGMFRM.Experimental.fit(spec; backend, ndraws = 50,
+fit_result = BayesianMGMFRM.Models.fit(spec; backend, ndraws = 50,
     warmup = 50, chains = 2, seed = 20260630, backend_options...)
 println(fit_result)
 check = diagnostics(fit_result; view = :public)

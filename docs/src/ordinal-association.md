@@ -5,7 +5,7 @@ with criterion metadata and explicit priors. Inspect that input before calling
 `fit`, which starts estimation. The model distinguishes person/response correlation
 from event association; these parameters do not all measure the same phenomenon.
 
-Use `BayesianMGMFRM.Experimental.JointRatings.OrdinalAssociation` to describe
+Use `BayesianMGMFRM.Models.JointRatings.OrdinalAssociation` to describe
 two ordinal traits measured on the same productions, while separating variation
 between persons, between productions, and within an assessment event. For
 example, multiple listeners rate a recording for accentedness and
@@ -17,8 +17,9 @@ means, estimated person SDs and a common ordinal association parameter. It is
 separate from the [fixed-person-SD JointRatings model](joint-ratings.md).
 No scientific default prior, general construct-validation claim or causal
 interpretation is supplied. Its first pronunciation application retains
-joint/grouped misfit and unassessed prior sensitivity despite adequate numerical
-precision. A numerically successful fit can be substantively inadequate.
+joint and rater-specific discrepancies despite adequate numerical precision.
+Changing the speaker-correlation prior from LKJ(2) to LKJ(1) or LKJ(4) gave
+posterior means for lambda from 0.3203 to 0.3209. Other prior choices may matter.
 
 ## Specify the observations and priors
 
@@ -33,7 +34,7 @@ required. These structural checks do not establish statistical identification.
 
 ```julia
 using BayesianMGMFRM
-const A = BayesianMGMFRM.Experimental.JointRatings.OrdinalAssociation
+const A = BayesianMGMFRM.Models.JointRatings.OrdinalAssociation
 
 # Illustrative working prior, not a recommended default. Choose and assess it
 # for your population, design, category support and substantive question.
@@ -64,6 +65,30 @@ do not supply that assessment. Large repeated-rating counts cannot compensate
 for a small number of persons when interpreting population covariance.
 
 ## Fit and preserve the uncertainty
+
+The Domain-Scoped operation estimates `lambda`, the common conditional
+adjacent log odds ratio for two ratings in the same assessment. Use
+`validate_design(target).domain_scoped_regime` before fitting. The allocation
+must pass the [person and rater contrast checks](joint-ratings.md#Compare-two-people-or-raters-within-a-criterion).
+Since person SDs are estimated, each criterion also needs observations of
+different responses from the same person. Complete assessment pairs must span
+at least two people and two raters, with at least one response assessed on both
+criteria by more than one rater. `validate_design(target).allocation` reports
+these counts and retains the number of single-criterion assessments.
+With one response per person, person and response effects always enter as a
+sum and `identified` is `false`. In other allocations, missing types of pairs
+can put the operation outside this scope while leaving identification
+undetermined. A singleton integrates over a joint table whose margins can
+depend on both latent traits. Each fitted analysis still needs a precision check.
+
+Request the scoped summary with `posterior_summary(result; parameters=["lambda"])`.
+Its `api.status` describes the operation; the report retains whole-fit
+diagnostics and the mean and interval endpoint MCSE. Inspect the observed and
+predicted joint table as a separate check. In the Uchihara panel the common
+log odds ratio was 0.321 (95% credible interval 0.303–0.339), while 360 complete
+pairs received the highest score on both criteria against an expected count of
+about 227. The remaining joint discrepancy matters when using the model to
+predict which score combinations will occur.
 
 ```julia
 result = A.fit(target; ndraws=4000, warmup=1500, chains=4,
@@ -169,20 +194,20 @@ The selected nine-category model has independent normalized-density and gradient
 agreement with a complete Stan reference at finite points, and preserves an
 existing four-chain Julia analysis through an audited saved-result transfer.
 This is implementation evidence, not general recovery, SBC, prior robustness,
-independent scientific acceptance, Stan posterior agreement or ConQuest native
+Stan posterior agreement or ConQuest native
 equivalence. Three-category deterministic/sampler checks establish a separate
 small operation test, not additional empirical validation.
 
 ## Help
 
 ```@docs
-BayesianMGMFRM.Experimental.JointRatings.OrdinalAssociation.contract
-BayesianMGMFRM.Experimental.JointRatings.OrdinalAssociation.model
-BayesianMGMFRM.Experimental.JointRatings.OrdinalAssociation.fit
-BayesianMGMFRM.Experimental.JointRatings.OrdinalAssociation.report
-BayesianMGMFRM.Experimental.JointRatings.OrdinalAssociation.contrast
-BayesianMGMFRM.Experimental.JointRatings.OrdinalAssociation.event_probabilities
-BayesianMGMFRM.Experimental.JointRatings.OrdinalAssociation.save_result
-BayesianMGMFRM.Experimental.JointRatings.OrdinalAssociation.load_result
-BayesianMGMFRM.Experimental.JointRatings.OrdinalAssociation.save_report
+BayesianMGMFRM.Models.JointRatings.OrdinalAssociation.contract
+BayesianMGMFRM.Models.JointRatings.OrdinalAssociation.model
+BayesianMGMFRM.Models.JointRatings.OrdinalAssociation.fit
+BayesianMGMFRM.Models.JointRatings.OrdinalAssociation.report
+BayesianMGMFRM.Models.JointRatings.OrdinalAssociation.contrast
+BayesianMGMFRM.Models.JointRatings.OrdinalAssociation.event_probabilities
+BayesianMGMFRM.Models.JointRatings.OrdinalAssociation.save_result
+BayesianMGMFRM.Models.JointRatings.OrdinalAssociation.load_result
+BayesianMGMFRM.Models.JointRatings.OrdinalAssociation.save_report
 ```

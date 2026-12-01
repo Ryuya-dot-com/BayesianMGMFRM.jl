@@ -20,7 +20,7 @@ specs = (
     mixed=mfrm_spec(data; family=:mgmfrm, dimensions=2, q_matrix=mixed),
     fixed=mfrm_spec(data; dimensions=2, q_matrix=q),
     bias=mfrm_spec(data; bias=[(:rater, :item)]),
-    blocked=mfrm_spec(data; family=:gmfrm, discrimination=:rater, thresholds=:rating_scale),
+    shared=mfrm_spec(data; family=:gmfrm, discrimination=:rater, thresholds=:rating_scale),
     anchor=mfrm_spec(data; anchors=[(block=:rater, level=2, value=0.25, type=:hard)]),
 )
 plain(s) = repr(MIME"text/plain"(), s)
@@ -62,6 +62,7 @@ plain(s) = repr(MIME"text/plain"(), s)
     @test occursin("Validation-only terms (not fitted interactions): rater × item", plain(specs.bias))
     @test occursin("Anchor declarations: 1", plain(specs.anchor))
     @test !occursin("(experimental)", plain(specs.pcm))
+    @test all(s -> !occursin("(experimental)", plain(s)), (specs.gm, specs.shared))
     @test occursin("(experimental)", plain(specs.mgm1))
 end
 end

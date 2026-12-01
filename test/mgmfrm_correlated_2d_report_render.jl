@@ -90,7 +90,7 @@ function run_correlated_render(directory, paths)
         if isempty(paths)
             for backend in (:advancedhmc, :cmdstan)
                 t = MGMFRMCorrelated2DFixtures.target(); r = MGMFRMCorrelated2DFixtures.synthetic_record(t; backend)
-                fit = B.Experimental.CorrelatedMGMFRMFit(r; expected_identity = r.target_identity)
+                fit = B.Models.CorrelatedMGMFRMFit(r; expected_identity = r.target_identity)
                 check_correlated_render(fit, joinpath(directory, String(backend)))
             end
         else

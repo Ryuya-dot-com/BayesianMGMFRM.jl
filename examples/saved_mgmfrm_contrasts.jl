@@ -7,7 +7,7 @@ using BayesianMGMFRM: MCMCDiagnosticTools
 paired_contrast_summary(left::AbstractVector, right::AbstractVector; kwargs...) =
     BayesianMGMFRM.posterior_contrast(left, right; kwargs...)
 
-function saved_mgmfrm_contrast(fit::Union{BayesianMGMFRM.MGMFRMFit,BayesianMGMFRM.Experimental.NormalizedMGMFRMFit};
+function saved_mgmfrm_contrast(fit::Union{BayesianMGMFRM.MGMFRMFit,BayesianMGMFRM.Models.NormalizedMGMFRMFit};
         kind::Symbol, left::AbstractString, right::AbstractString,
         dimension = nothing, interval = 0.9, rope = nothing)
     kind in (:ability, :severity, :log_consistency_ratio) ||

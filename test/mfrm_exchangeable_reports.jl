@@ -117,7 +117,7 @@ end
 @testset "exchangeable saved-result prediction and reporting (no sampling)" begin
     for (D,K,mixed,correlated) in ((2,2,false,false),(3,4,false,false),(2,4,true,false),(2,2,false,true),(2,4,false,true)), backend in (:advancedhmc,:cmdstan)
         spec=specification(3,K;D,mixed)
-        model=correlated ? B.Experimental.correlated(spec;lkj_eta=3) : spec
+        model=correlated ? B.Models.correlated(spec;lkj_eta=3) : spec
         t=target(spec,correlated)
         record=synthetic_record(t,model,backend)
         check_report(B._restore_mfrm_exchangeable_rater_samples(record;expected_identity=record.target_identity))

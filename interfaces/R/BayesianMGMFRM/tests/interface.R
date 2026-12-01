@@ -37,9 +37,9 @@ stopifnot(
   inherits(try(fit_mgmfrm(ratings, c(0L, 2L)), silent = TRUE), "try-error"),
   inherits(try(fit_mgmfrm(ratings, 0:3, facets = c(person = "item")), silent = TRUE), "try-error"),
   inherits(try(fit_mgmfrm(ratings, 0:3, model = "mgmfrm", Q = NULL), silent = TRUE), "try-error"),
-  # CR5 / P2-2 model-mismatch guards: legacy GMFRM (slope=NULL) requires steps="rater"; MGMFRM rejects unknown steps and between-item softmin
+  # CR5 / P2-2 model-mismatch guards: legacy GMFRM (slope=NULL) supports steps="rater" or "global"; MGMFRM rejects unknown steps and between-item softmin
   inherits(try(fit_mgmfrm(ratings, 0:3, model = "gmfrm", steps = "item"), silent = TRUE), "try-error"),
-  inherits(try(fit_mgmfrm(ratings, 0:3, model = "gmfrm", steps = "global"), silent = TRUE), "try-error"),
+  inherits(try(fit_mgmfrm(ratings, 0:3, model = "gmfrm", logit_scale = Inf), silent = TRUE), "try-error"),
   inherits(try(fit_mgmfrm(ratings, 0:3, model = "mgmfrm", Q = Q_guard, steps = "unknown"), silent = TRUE), "try-error"),
   inherits(try(fit_mgmfrm(ratings, 0:3, model = "mgmfrm", Q = Q_guard, aggregation = "softmin"), silent = TRUE), "try-error"),
   inherits(try(fit_mgmfrm(ratings, 0:3, model = "mfrm", rater_slope_scope = "ability_only"), silent = TRUE), "try-error"),
@@ -822,8 +822,13 @@ if (nzchar(source_dir)) {
   gm_native_ho <- tempfile("gm-native-handoff-", fileext = ".json")
   fit_gm <- suppressWarnings(fit_mgmfrm(
     ratings, 0:3, model = "gmfrm", chains = 2L, warmup = 20L, draws = 20L, seed = 95L,
-    handoff_path = gm_native_ho
+    handoff_path = gm_native_ho, logit_scale = 1.7
   ))
+  gm_shared <- suppressWarnings(fit_mgmfrm(
+    ratings, 0:3, model = "gmfrm", steps = "global", logit_scale = 1.25,
+    chains = 2L, warmup = 20L, draws = 20L, seed = 95L
+  ))
+  stopifnot(identical(gm_shared$steps, "global"), identical(gm_shared$metadata$effective_model$threshold_owner, "global"))
   ctr_gm_live <- contrast_mgmfrm(fit_gm, facet = "rater", a = "R2", b = "R1")
   stopifnot(
     any(grepl("^rater_consistency\\[", names(coef(fit_gm)))),
@@ -832,7 +837,8 @@ if (nzchar(source_dir)) {
     identical(fit_gm$metadata$effective_model$threshold_owner, "rater"),
     is.list(diagnostics_mgmfrm(fit_gm, "validation")$connectedness),
     nzchar(fit_gm$metadata$package_version),
-    file.exists(gm_native_ho)
+    file.exists(gm_native_ho),
+    identical(jsonlite::read_json(gm_native_ho)$prior_summary$logit_scale, 1.7)
   )
 
   n_it <- length(unique(ratings$item))

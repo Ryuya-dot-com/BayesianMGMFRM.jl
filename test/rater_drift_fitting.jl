@@ -2,7 +2,7 @@ module RaterDriftFittingChecks
 # Fixed points and manufactured telemetry only; no model RNG or NUTS transition.
 using Test, JSON3, SHA, Serialization, Statistics, LinearAlgebra
 using BayesianMGMFRM
-const D=BayesianMGMFRM.Experimental.RaterDrift
+const D=BayesianMGMFRM.Models.RaterDrift
 const W=D.RaterDriftWorkflow
 const R=W.R
 const M=W.M
@@ -74,6 +74,13 @@ function prepare_checks(output)
                 lp,g=M.L.logdensity_and_gradient(ad.target,q)
                 @test lp≈M.L.logdensity(t,q) atol=1e-12
                 @test length(g)==M.L.dimension(t) && all(isfinite,g)
+                # The reporting table supplies a separate full-matrix sum for the observed categories.
+                function from_table(x)
+                    logp = M.category_logprobs(t,x)
+                    M.logprior(t,x) + sum(logp[n,t.score[n]+1] for n in eachindex(t.score))
+                end
+                @test lp == from_table(q)
+                @test g ≈ B.ForwardDiff.gradient(from_table,q) atol=1e-12 rtol=1e-12
             end
             empty!(CALLS)
             path=joinpath(output,name);saved=W.run_chains(plan,path;_runner=runner)

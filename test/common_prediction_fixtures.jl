@@ -21,5 +21,5 @@ function normalized_fixture(record; model=:exchangeable, target=nothing)
     r = (; schema="bayesianmgmfrm.normalized_fixed_q_samples.v2", spec=deepcopy(t.base.design.spec),
         prior=B._mgmfrm_normalized_prior_record(t), target_identity=B._mgmfrm_normalized_prior_identity(t), run)
     r = merge(r, (; content_hash=B._mgmfrm_normalized_sample_hash(r)))
-    return B.Experimental.NormalizedMGMFRMFit(r; expected_identity=r.target_identity)
+    return B.Models.NormalizedMGMFRMFit(r; expected_identity=r.target_identity)
 end

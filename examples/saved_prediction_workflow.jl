@@ -26,11 +26,11 @@ function saved_prediction_workflow(caches::Pair...; directory, dataset_id,
         baseline=nothing, reporting_by_model=nothing)
     fits=[string(name)=>load_fit_cache(path) for (name,path) in caches]
     original=Union{MFRMFit,GMFRMFit,MGMFRMFit}
-    supported=Union{original,BayesianMGMFRM.Experimental.NormalizedMGMFRMFit,
-        BayesianMGMFRM.Experimental.CorrelatedMGMFRMFit,
+    supported=Union{original,BayesianMGMFRM.Models.NormalizedMGMFRMFit,
+        BayesianMGMFRM.Models.CorrelatedMGMFRMFit,
         BayesianMGMFRM.MultidimensionalMFRMFit,
-        BayesianMGMFRM.Experimental.CorrelatedMFRMFit,
-        BayesianMGMFRM.Experimental.ExchangeableMFRMFit}
+        BayesianMGMFRM.Models.CorrelatedMFRMFit,
+        BayesianMGMFRM.Models.ExchangeableMFRMFit}
     all(pair->last(pair) isa supported,fits) || throw(ArgumentError(
         "this example requires one of the eight common saved-fit types"))
     criterion in (:waic,:raw_loo) || throw(ArgumentError("criterion must be :waic or :raw_loo"))

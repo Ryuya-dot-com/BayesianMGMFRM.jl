@@ -17,7 +17,7 @@ function prior_fit(sd=.3;ndraws=20,person_sd=.7,renamed=false)
     record=(;old.schema,spec,prior=B._mgmfrm_normalized_prior_record(target),
         target_identity=B._mgmfrm_normalized_prior_identity(target),run)
     record=merge(record,(;content_hash=B._mgmfrm_normalized_sample_hash(record)))
-    return B.Experimental.NormalizedMGMFRMFit(record;expected_identity=record.target_identity)
+    return B.Models.NormalizedMGMFRMFit(record;expected_identity=record.target_identity)
 end
 
 @testset "Named prior sensitivity: paired math and MCSE" begin

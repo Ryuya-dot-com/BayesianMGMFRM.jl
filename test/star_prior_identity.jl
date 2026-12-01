@@ -1,7 +1,7 @@
 module StarPriorIdentityChecks
 using BayesianMGMFRM, Test, Statistics
 const B = BayesianMGMFRM
-const SA = B.Experimental.StarAssociation
+const SA = B.Models.StarAssociation
 include("../examples/star_association.jl")
 
 function fixture(; parameterization=:cp, reference_prior=true, constant=false)

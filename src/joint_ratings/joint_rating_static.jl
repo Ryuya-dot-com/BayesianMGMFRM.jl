@@ -131,21 +131,38 @@ function row_location(t,v,n)
     return v.theta[c,ix.person[n]]-v.task[c,ix.task[n]]-v.rater[ix.rater[n],c]+
         v.response[c,ix.response_id[n]]+dot(view(t.X,n,:),v.beta)
 end
+
+# Shift before exponentiating. The gradient also needs the category weights.
+function _pcm_normalizer!(logits, weights, location, steps, group)
+    logits[1] = 0
+    for k in 2:length(logits)
+        logits[k] = logits[k-1] + location - steps[k-1,group]
+    end
+    all(isfinite, logits) || return oftype(first(logits), NaN)
+    logits .-= maximum(logits)
+    mass = zero(eltype(logits))
+    for k in eachindex(logits)
+        w = exp(logits[k])
+        mass += w
+        isnothing(weights) || (weights[k] = w)
+    end
+    return mass
+end
+
 function likelihood(t,q; pointwise=nothing,logprobs=nothing,v=coordinates(t,q),reject_nonfinite=false)
     K=t.sizes[5]
     a=zeros(eltype(v.theta),K);total=zero(eltype(a))
     for n in eachindex(t.data.score)
         location=row_location(t,v,n);g=t.indices.threshold_group[t.indices.criterion[n]]
-        a[1]=0
-        for k in 2:K; a[k]=a[k-1]+location-v.steps[k-1,g];end
-        if !all(isfinite,a)
+        mass = _pcm_normalizer!(a, nothing, location, v.steps, g)
+        if !isfinite(mass)
             reject_nonfinite && return oftype(total,-Inf)
             throw(ArgumentError("nonfinite category logits"))
         end
-        a.-=maximum(a);a.-=B._logsumexp(a)
-        value=a[t.data.score[n]+1];total+=value
+        logmass = log(mass)
+        value=a[t.data.score[n]+1]-logmass;total+=value
         pointwise===nothing || (pointwise[n]=value)
-        logprobs===nothing || (logprobs[n,:]=a)
+        logprobs===nothing || (logprobs[n,:].=a.-logmass)
     end
     return total
 end

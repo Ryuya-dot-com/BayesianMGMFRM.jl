@@ -128,12 +128,12 @@ function checks()
             @test_throws ArgumentError B.posterior_contrast(fitted;request...)
         end
         @test_throws MethodError B.posterior_contrast(
-            B.Experimental.CorrelatedMGMFRMFit(record;expected_identity=record.target_identity);
+            B.Models.CorrelatedMGMFRMFit(record;expected_identity=record.target_identity);
             left="rater[1]",right="rater[2]")
         d1=mfrm_spec(record.spec.data;family=:mgmfrm,thresholds=:partial_credit,
             dimensions=1,q_matrix=trues(4,1))
-        restricted=B.Experimental.slope_restriction(d1;item_slopes=:fixed_one,rater_consistency=:fixed_one)
-        prior=B.Experimental.NormalizedMGMFRMPrior(;prior_model=:exchangeable,record.prior.scales...)
+        restricted=B.Models.slope_restriction(d1;item_slopes=:fixed_one,rater_consistency=:fixed_one)
+        prior=B.Models.NormalizedMGMFRMPrior(;prior_model=:exchangeable,record.prior.scales...)
         fixed=normalized_fixture(record;target=B._normalized_mgmfrm_target(restricted,prior))
         @test_throws ArgumentError B.posterior_contrast(fixed;
             left="rater_consistency[rater=1]",right="rater_consistency[rater=2]",operation=:log_ratio)

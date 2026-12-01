@@ -1,5 +1,5 @@
 """
-    BayesianMGMFRM.Experimental.ThreeIndicator
+    BayesianMGMFRM.Models.ThreeIndicator
 
 Inspect labelled input with `inspect_input`, or read and share computed
 three-outcome reports with `load_report`, `report` and `save_report`.

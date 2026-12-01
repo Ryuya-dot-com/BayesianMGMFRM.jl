@@ -8,7 +8,7 @@ function common_prediction_workflow_checks(directory)
     @testset "Public saved workflow, fresh process and input boundaries" begin
         r=F.synthetic_record(F.target())
         fits=["Independent"=>normalized_fixture(r),
-            "Correlated"=>B.Experimental.CorrelatedMGMFRMFit(r;expected_identity=r.target_identity)]
+            "Correlated"=>B.Models.CorrelatedMGMFRMFit(r;expected_identity=r.target_identity)]
         input=joinpath(directory,"input");mkpath(input)
         caches=[name=>joinpath(input,"fit-$i.jls") for (i,(name,_)) in enumerate(fits)]
         for ((_,fit),(_,path)) in zip(fits,caches)

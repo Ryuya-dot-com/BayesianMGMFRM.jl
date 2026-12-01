@@ -2,7 +2,7 @@
 using BayesianMGMFRM
 
 function review_saved_rater_drift(input, sha256, output; rater=:panel)
-    drift=BayesianMGMFRM.Experimental.RaterDrift
+    drift=BayesianMGMFRM.Models.RaterDrift
     saved=drift.load_report(input;expected_sha256=sha256)
     result=drift.report(saved)
     data=drift.trajectory(saved;rater)

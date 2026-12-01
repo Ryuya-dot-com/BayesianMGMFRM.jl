@@ -18,6 +18,7 @@ design_summary(s::AdditiveFacets.MRCMLSpec) = (;
     n_observations = length(s.person),
     n_persons = length(s.people),
     n_patterns = s.operator.n_patterns,
+    observations_per_pattern = s.operator.n_obs / s.operator.n_patterns,
     n_free_structural = size(s.operator.A_free, 2),
     n_model_structural = size(s.operator.A_model, 2),
     facets = [(; name = b.name, n_levels = length(b.levels)) for b in s.facets],
@@ -25,16 +26,31 @@ design_summary(s::AdditiveFacets.MRCMLSpec) = (;
     location_mode = s.location_mode,
     allocation = deepcopy(s.allocation),
 )
-design_summary(s::FrequentistMFRM.Spec) = (;
-    schema = "bayesianmgmfrm.frequentist_spec_design_summary.v1",
-    (hasproperty(s.columns,:missing_audit) ? (;missing_audit=deepcopy(s.columns.missing_audit)) : (;))...,
-    n_observations = length(s.person),
-    n_persons = length(s.people),
-    facets = [(; name = b.name, n_levels = length(b.levels)) for b in s.facets],
-    step_owner = s.owner,
-    supports = [(first(r), last(r)) for r in s.supports],
-    allocation = deepcopy(s.allocation),
-)
+function _count_rating_patterns(patterns)
+    # Set(patterns) would reserve a slot per observation even on highly repeated designs.
+    observed = Set{eltype(patterns)}()
+    for pattern in patterns
+        push!(observed, pattern)
+    end
+    return length(observed)
+end
+
+function design_summary(s::FrequentistMFRM.Spec)
+    patterns = zip(s.group, (facet.index for facet in s.facets)...)
+    n_patterns = _count_rating_patterns(patterns)
+    return (;
+        schema = "bayesianmgmfrm.frequentist_spec_design_summary.v1",
+        (hasproperty(s.columns,:missing_audit) ? (;missing_audit=deepcopy(s.columns.missing_audit)) : (;))...,
+        n_observations = length(s.person),
+        n_persons = length(s.people),
+        n_patterns,
+        observations_per_pattern = length(s.person) / n_patterns,
+        facets = [(; name = b.name, n_levels = length(b.levels)) for b in s.facets],
+        step_owner = s.owner,
+        supports = [(first(r), last(r)) for r in s.supports],
+        allocation = deepcopy(s.allocation),
+    )
+end
 # Unified `validate_design(::Union{FrequentistMFRM.Spec,AdditiveFacets.MRCMLSpec})` is implemented in `design_connectedness.jl`.
 contract(s::AdditiveFacets.MRCMLSpec) = (;
     schema = "bayesianmgmfrm.mrcml_frequentist_spec_contract.v1",
@@ -94,7 +110,7 @@ contract(f::FrequentistMFRM.Fit) = (;
     uncertainty_basis = :constrained_observed_information_and_conditional_facets_se,
     (hasproperty(f.record.summary,:calibration) ?
         (;calibration_uncertainty=(method=f.record.summary.calibration.method,
-            applies_to=hasproperty(f.record.summary,:population) ? :group_reference_contrasts : :population_mean,
+            applies_to=hasproperty(f.record.summary,:population) ? :pairwise_group_contrasts : :population_mean,
             status=f.record.summary.calibration.status)) : (;))...,
 )
 
@@ -408,35 +424,74 @@ Each coordinate supplies the source `parameter` exactly as reported, and the
 receiving `block` and `level`. For a step also supply `owner` and `upper_category`.
 Select independent model coordinates on the same logit scale and sign convention.
 The returned estimates and covariance axes share that order and can be passed
-directly to `mfrm_spec(table; calibration=..., ...)`.
+directly to `mfrm_spec(table; calibration=..., ...)`. Alternatively, use
+`block=:item, levels=ids` to extract an equal-weight subset reference relative to
+the source population origin, its sampling variance and fixed shared steps.
 """
-function anchor_linking_summary(f::FrequentistMFRM.Fit; coordinates)
+function anchor_linking_summary(f::FrequentistMFRM.Fit; coordinates=nothing, block=nothing, levels=nothing)
+    if !isnothing(levels) || !isnothing(block)
+        isnothing(coordinates) && block isa Symbol && !isnothing(levels) ||
+            throw(ArgumentError("provide either coordinates or a facet block and reference levels"))
+        return _subset_source_calibration(f, block, levels)
+    end
     r = FrequentistMFRM.checked(f)
     r.summary.method === :mmle && hasproperty(r,:mrcml_operator) &&
         !hasproperty(r.summary,:calibration) && r.summary.stationarity_qualified &&
         r.summary.hessian_positive_definite ||
         throw(ArgumentError("export requires a qualified first-panel MRCML MMLE calibration"))
+    idx = _source_anchor_indices(r.mrcml_operator, coordinates)
+    return _source_calibration(coordinates, r.full_parameters[idx], r.covariance.matrix[idx,idx])
+end
+
+function _source_anchor_indices(op, coordinates)
     coordinates isa Union{AbstractVector,Tuple} && !isempty(coordinates) ||
         throw(ArgumentError("specify the labeled independent source coordinates"))
-    names = r.mrcml_operator.model_names
-    idx = Int[]
-    rows = NamedTuple[]
-    for coord in coordinates
+    idx = map(coordinates) do coord
         coord isa NamedTuple && haskey(coord,:parameter) && coord.parameter isa AbstractString ||
             throw(ArgumentError("each calibration row must name its source parameter"))
-        i = findfirst(==(coord.parameter),names)
+        i = findfirst(==(coord.parameter), op.model_names)
         isnothing(i) && throw(ArgumentError("unknown source calibration parameter $(repr(coord.parameter))"))
-        push!(idx,i)
-        push!(rows,(;Base.structdiff(coord,(;parameter=nothing))...,estimate=r.full_parameters[i]))
+        i
     end
+    idx = collect(idx)
     allunique(idx) || throw(ArgumentError("source calibration parameters must be distinct"))
+    rank(Matrix(op.J_model[idx,:])) == length(idx) ||
+        throw(ArgumentError("choose independent, estimated source coordinates"))
+    return idx
+end
+
+function _source_calibration(coordinates, estimates, covariance)
+    rows = [(;Base.structdiff(c,(;parameter=nothing))...,estimate=v) for (c,v) in zip(coordinates,estimates)]
     group = findfirst(r->get(r,:block,nothing)===:steps,rows)
     owner = isnothing(group) ? :global : get(rows[group],:owner,nothing)
-    # Reject algebraically dependent reconstructed rows before extracting their covariance.
-    J = Matrix(r.mrcml_operator.J_model[idx,:])
-    rank(J)==length(idx) || throw(ArgumentError("choose independent, estimated source coordinates"))
-    input = (;coordinates=rows,covariance=r.covariance.matrix[idx,idx])
-    return first(AdditiveFacets._joint_calibration(input,owner))
+    return first(AdditiveFacets._joint_calibration((;coordinates=rows,covariance),owner))
+end
+
+"""
+    anchor_linking_summary(source_fit::AdditiveFacets.Fit; coordinates)
+
+Transfer independent model-scale facet and step coordinates from a qualified scalar
+Bayesian MRCML fit. For each row, name the source `parameter` and the receiving
+`block`, `level` and, for steps, `owner` and `upper_category`. The means and sample
+covariance come from paired retained draws. Pass the result to a Bayesian
+`mfrm_spec` fitted to a separate receiving panel on the same scale. The Gaussian
+approximation carries the source prior once and retains the source fit hash.
+"""
+function anchor_linking_summary(f::AdditiveFacets.Fit; coordinates)
+    t = AdditiveFacets.checked(f; full=true)
+    t isa AdditiveFacets.MRCMLTarget || throw(ArgumentError("posterior calibration export requires a scalar MRCML fit"))
+    idx = _source_anchor_indices(t.operator, coordinates)
+    for (i, coord) in zip(idx, coordinates)
+        kind = get(coord,:block,nothing) === :steps ? :steps : :facet_main
+        any(b -> b.kind === kind && !get(b,:iid_population,false) && i in b.model_range, t.operator.block_meta) ||
+            throw(ArgumentError("map estimated facet locations to facet locations and category steps to category steps"))
+    end
+    qualify(f).qualified || throw(ArgumentError("posterior calibration export requires a qualified source fit"))
+    parameters = t.operator.model_names[idx]
+    draws = AdditiveFacets.selected(t, f.record.run; parameters).values
+    result = _source_calibration(coordinates, vec(mean(draws;dims=1)), cov(draws;dims=1))
+    return merge(result, (;source=(kind=:gaussian_posterior, fit_hash=f.record.content_hash,
+                                    parameters, n_draws=size(draws,1))))
 end
 
 include("mrcml_linking_report.jl")

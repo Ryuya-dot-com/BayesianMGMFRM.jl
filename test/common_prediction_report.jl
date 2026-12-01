@@ -9,7 +9,7 @@ mkpath(output)
 started=time()
 checks=@testset "Common prediction criteria in recorded MGMFRM reports" begin
     r=F.synthetic_record(F.target())
-    fits=[normalized_fixture(r),B.Experimental.CorrelatedMGMFRMFit(r;expected_identity=r.target_identity)]
+    fits=[normalized_fixture(r),B.Models.CorrelatedMGMFRMFit(r;expected_identity=r.target_identity)]
     # User IDs must survive the public prose filter verbatim.
     ids=["_rating_$i" for i in 1:r.spec.data.n];ids[2]="internal rating 2"
     opts=(;dataset_id="internal study",observation_ids=ids,include_waic=true,include_loo=true)

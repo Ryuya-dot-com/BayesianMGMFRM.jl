@@ -9,7 +9,7 @@ function specification(; offset=0, categories=0:3)
         person=:person,item=:item,rater=:rater,score=:score,category_levels=categories)
     mfrm_spec(data;family=:mgmfrm,dimensions=2,thresholds=:partial_credit,q_matrix=Bool[1 0;1 0;0 1;0 1])
 end
-prior(sd=.3;person_sd=.8)=B.Experimental.NormalizedMGMFRMPrior(;prior_model=:exchangeable,
+prior(sd=.3;person_sd=.8)=B.Models.NormalizedMGMFRMPrior(;prior_model=:exchangeable,
     merge(SCALES,(;log_discrimination_sd=sd,person_sd))...)
 const SPEC=specification()
 const ARGS=(;planned_prior_ids=["narrow","wide","failed","missing"],dataset_id="test-rating-design",
@@ -25,7 +25,7 @@ const ARGS=(;planned_prior_ids=["narrow","wide","failed","missing"],dataset_id="
     @test result.scientific_acceptance===:not_established
     @test isequal(result,B.prior_predictive_sensitivity(SPEC,["narrow"=>prior(),"wide"=>prior(.8)];ARGS...,interval=.99))
     @test isequal(result,B.prior_predictive_sensitivity(SPEC,["wide"=>prior(.8),"narrow"=>prior()];ARGS...,interval=.99))
-    check=B.Experimental.prior_predictive_check(SPEC;prior=prior(),ndraws=40,rng=MersenneTwister(71))
+    check=B.Models.prior_predictive_check(SPEC;prior=prior(),ndraws=40,rng=MersenneTwister(71))
     rows=result.ledger[1].evaluation.rows
     @test length(rows)==length(B.predictive_check_summary(check;include_grouped=true))
     for row in rows

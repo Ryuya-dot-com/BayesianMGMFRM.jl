@@ -116,7 +116,7 @@ checks = @testset "Common prediction comparison candidate (no MCMC)" begin
     @info "Checking normalized/correlated saved fits and public saved-model example"
     r = F.synthetic_record(F.target())
     normalized = normalized_fixture(r)
-    correlated = B.Experimental.CorrelatedMGMFRMFit(r;expected_identity=r.target_identity)
+    correlated = B.Models.CorrelatedMGMFRMFit(r;expected_identity=r.target_identity)
     fits = ["MFRM"=>reporting_fit(:mfrm;data=r.spec.data,chains=2,ndraws=20,warmup=0),
             "GMFRM"=>reporting_fit(:gmfrm;data=r.spec.data,chains=2,ndraws=20,warmup=0),
             "MGMFRM"=>normalized,"correlated MGMFRM"=>correlated]

@@ -1,7 +1,7 @@
 module ThreeIndicatorReportChecks
 using BayesianMGMFRM, Test
 using BayesianMGMFRM: JSON3, SHA
-const T=BayesianMGMFRM.Experimental.ThreeIndicator
+const T=BayesianMGMFRM.Models.ThreeIndicator
 encode(x)=JSON3.write(x)
 hashtext(x)=bytes2hex(SHA.sha256(x))
 

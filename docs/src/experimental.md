@@ -2,8 +2,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 **Choose the model before its controls.** Use [additive facets](additive-facets.md)
 for additional scalar main effects; the fixed-coefficient sections here for
@@ -12,32 +11,105 @@ and [star association](star-association.md) for mixed-support event association.
 [Scope](scope.md) lists the admitted combinations. The sections below are separate
 recipes: their specifications, priors and saved results are not interchangeable.
 
-`BayesianMGMFRM.Experimental` is the module name used by the specialized
-interfaces below. Standard GMFRM and scale-identified MGMFRM specifications also
-use the unified `mfrm_spec` and `fit` entry points described in
-[Bayesian Fitting](fitting.md). Choose a model by its response structure, priors
-and available operations; the module name alone does not describe those choices.
+`BayesianMGMFRM.Models` is the module that holds the specialized interfaces
+below. It was previously named `BayesianMGMFRM.Experimental`; that name remains
+an alias of the same module, so existing code and saved results keep working.
+The module name does not state a support tier. Each route reports its own tier,
+and the [scope table](scope.md) lists it with the route's limits.
+
+For the scalar item-discrimination × rater-consistency GMFRM, use `fit(spec)`
+with Julia NUTS or CmdStan; `Models.fit(spec)` calls the same estimator. The
+default fixed-Q MGMFRM uses `mfrm_spec(data; q_matrix, prior = :default)` and
+`fit`, described in [Bayesian Fitting](fitting.md). It is supported for
+estimation inside the design regime that `validate_design` checks before
+fitting; see [support tiers for fixed-Q MGMFRM](#Support-tiers-for-fixed-Q-MGMFRM).
+Choose a model by its response structure, priors and available operations.
 
 For user-named additive scalar facets (such as prompt, occasion, or rating session),
 see [User-Named Additive Facets](additive-facets.md).
 
 For simultaneous multi-criterion ratings of the same produced response or rating
-event, `Experimental.joint_rating_spec(...; association = :none | :uniform | :star)`
-and `Experimental.fit` connect three bounded routes:
-[Shared-response Joint Ratings](joint-ratings.md) (`Experimental.JointRatings`),
-[Paired Ordinal Association](ordinal-association.md) (`Experimental.JointRatings.OrdinalAssociation`),
-and [Star-Factorized Multi-Criterion Association](star-association.md) (`Experimental.StarAssociation`).
+event, `Models.joint_rating_spec(...; association = :none | :uniform | :star)`
+and `Models.fit` connect three bounded routes:
+[Shared-response Joint Ratings](joint-ratings.md) (`Models.JointRatings`),
+[Paired Ordinal Association](ordinal-association.md) (`Models.JointRatings.OrdinalAssociation`),
+and [Star-Factorized Multi-Criterion Association](star-association.md) (`Models.StarAssociation`).
+Domain-Scoped operations cover within-criterion contrasts on the shared-response model and the common adjacent log odds ratio on the paired ordinal model when their allocation checks pass. Star association remains Experimental.
 For two-study 9/9/2 ratings with a binary exact-match indicator, see
-[Concurrent Three-Outcome Study](concurrent-three-outcome.md) (`Experimental.ThreeIndicator`).
+[Concurrent Three-Outcome Study](concurrent-three-outcome.md) (`Models.ThreeIndicator`).
 For heterogeneous speaking and performance events mixing ordinal, bounded
 `[lo, hi]` slider, and correct-count outcomes (including partial-outcome
 missingness, matrix-driven owner loadings, and new-owner prediction), see
 [Mixed-Outcome Speaking Models](mixed-outcomes.md) (`mfrm_spec(...; outcomes = ...)`).
 
 For scalar rater-mechanism and longitudinal extensions, see
-[Group Differences in Rater Severity](rater-group-effects.md) (`Experimental.RaterGroupEffects`),
-[Criterion Collapse](criterion-collapse.md) (`Experimental.CriterionCollapse`), and
-[Rater Drift: Fitting, Static Comparison and Saved Results](rater-drift.md) (`Experimental.RaterDrift`).
+[Group Differences in Rater Severity](rater-group-effects.md) (`Models.RaterGroupEffects`),
+[Criterion Collapse](criterion-collapse.md) (`Models.CriterionCollapse`), and
+[Rater Drift: Fitting, Static Comparison and Saved Results](rater-drift.md) (`Models.RaterDrift`).
+
+## Support tiers for fixed-Q MGMFRM
+
+The response equation follows Uto (2021), Eq. 6, restricted to a declared
+fixed Q matrix. The package adds the scale identification, priors and
+estimated ability SDs, and the tier depends on those choices:
+
+| Configuration of `fit(mfrm_spec(data; q_matrix, prior = :default))` | Tier |
+| --- | --- |
+| `scale_identification = :geometric_mean_one` (default) or `:anchor_item`; pure Q with at least two pure items per dimension; additive aggregation; two dimensions, independent or `correlation = :lkj`; item or rater steps; `logit_scale = 1.7` (default) or `1.0` | Supported for estimation when `validate_design(target).domain_scoped_regime.regime_passed` is `true` |
+| Three dimensions | Experimental: with the default sampling budget, 43 of 50 standard three-dimensional fits met all convergence checks; the remaining seven had R-hat above 1.01 |
+| One dimension, cross-loaded items, `aggregation = :softmin` or prior-only scale identification | Experimental: not covered by the current evidence |
+
+
+For **explicit priors**, the following Julia estimation operations are
+Domain-Scoped. The design must pass validation, with pure fixed Q, at least two
+items per dimension, every person observed in every dimension, connected
+dimension subgraphs, at least two raters and at least three declared categories.
+
+| Model and prior | Pre-fit check |
+| --- | --- |
+| Two independent dimensions, explicit `GeneralizedPrior` or `NormalizedMGMFRMPrior` (exchangeable or source) | `validate_design(spec; prior).domain_scoped_regime` |
+| Two correlated dimensions, `Models.correlated(spec; lkj_eta)` and explicit `GeneralizedPrior` | `validate_design(model; prior).domain_scoped_regime` |
+| Dedicated `Correlated3D` model, exchangeable normalized scales, unit marginal SDs and explicit LKJ shape | `validate_design(target).domain_scoped_regime` |
+
+Inspect `.passed` and `.reasons` for the actual data. The prior scales define the
+ability unit on these routes. Assess their influence on loading intervals. For
+example, under the normalized prior with log-loading SD 0.25, only 1 of 32
+intervals covered a generating loading of 0.35 in a low-loading condition.
+The dedicated three-trait model reports marginal and partial correlations
+separately. Its numerical precision evidence applies to the studied panel.
+
+`BayesianMGMFRM.ScaleIdentifiedMGMFRM.support_tier(target)` returns the tier
+and the reasons for an experimental classification. "Supported for
+estimation" means that the package implements the declared probability model,
+identification and priors, matches a separately written Stan implementation
+of the same density and gradient, reports convergence warnings, and saves and
+reopens results in Julia and R. It does not guarantee parameter recovery,
+interval coverage or model choice for a particular rating design. Check
+convergence and prior sensitivity for your data.
+
+### Stress test of the default route (2026-11-29)
+
+Eight scenarios of 50 simulated datasets each were fitted with four chains of
+1,000 warm-up and 1,500 retained draws. The base design had 60 examinees, 6
+raters (3 per examinee), 4 criteria in two dimensions, 5 categories and a
+true correlation of 0.40. All 600 fits returned finite estimates.
+
+| Scenario | Fits meeting all convergence checks | What to take from it |
+| --- | --- | --- |
+| Generated with multiplier 1.0, fitted with 1.7 and 1.0 | 49 and 48 of 50 | Held-out expected scores were the same (difference −0.0005, 95% CI −0.0012 to 0.0002). With estimated ability SDs the multiplier changes the units of abilities, locations, ability SDs and standardized loadings by 1.7. Report which value you used. |
+| Extreme rater consistency (0.24 to 3.07) | 50 | Intervals for the two most extreme raters covered the truth in 15 and 34 of 50 datasets under the default log-consistency prior SD 0.35. With SD 1.0 this rose to 40 and 45. Compare the two priors when raters may differ strongly. |
+| Two raters per examinee | 50 | No change from the base design. |
+| Abilities 1.5 logits above the criteria (48% top category) | 49 | Ability means were overestimated by 0.07 and 0.10. |
+| Ability SD 2.5 | 46 (`:geometric_mean_one`), 49 (`:anchor_item`) | With `:anchor_item`, the weakest criterion was the anchor, so the other relative loadings were large and the default log-loading prior shrank them (free-loading coverage 0.83; 0.96 with prior SD 1.0). Estimates depend on the chosen anchor. |
+| Raters using categories differently | 50 (item steps), 49 (rater steps) | Item-owned steps misstated rater severity (the contrast between the most and least severe raters was covered in 31 of 50 datasets) and predicted held-out ratings worse (RMSE +0.092). Use `steps = :rater` when raters may use the scale differently. |
+| Three dimensions, 90 examinees | 43 | Correlations were shrunk toward zero by 0.05 to 0.07. |
+| 150 examinees, 8 raters, 3 criteria per dimension | 49 | Person, loading and correlation coverage 0.94 to 0.96. |
+
+CmdStan sampling of the package's Stan program agreed with Julia within Monte
+Carlo error on 24 datasets from four scenarios (largest standardized
+difference 2.97 across 264 comparisons). Changing row order, relabeling
+examinees, raters and criteria, saving and reopening, and reading the portable
+handoff in R left the results unchanged.
 
 ## Boundary
 
@@ -45,22 +117,22 @@ Use [Scope and Releases](scope.md#Current-Support) to choose a model, prior and
 backend together. Documented result types cover several distinct policies;
 the type count is not the number of fitted models. The
 [current evidence summary](scope.md#current-scientific-evidence) separates
-implementation checks, recovery findings and unresolved scientific acceptance.
+implementation checks, recovery findings and the designs covered by those studies.
 
-Calling `Experimental.fit(spec)` directly on a model specification supports these five structural configurations:
+Calling `Models.fit(spec)` directly on a model specification supports these five structural configurations:
 
 - fixed-coefficient multidimensional MFRM with at least two dimensions, fixed Q
   coefficients, item-specific partial-credit steps and identity latent correlation;
 - two-dimensional between-item MFRM with fixed coefficients and an estimated
-  population correlation, selected with `Experimental.correlated(spec)`;
+  population correlation, selected with `Models.correlated(spec)`;
 - one-dimensional source-aligned scalar GMFRM with positive item/task
-  discrimination multiplied by positive rater consistency and rater-specific
-  partial-credit steps;
+  discrimination multiplied by positive rater consistency, with rater-specific
+  steps (default) or a single shared step vector;
 - fixed-Q confirmatory MGMFRM with one or more dimensions, item-specific
   partial-credit steps, and fixed identity latent correlation; an explicit
   one-column Q selects the unidimensional restriction of this kernel;
 - two-dimensional between-item MGMFRM with estimated positive loadings, rater
-  consistency and population correlation, selected with `Experimental.correlated(spec)`
+  consistency and population correlation, selected with `Models.correlated(spec)`
   and an explicit `GeneralizedPrior`. Its workflow covers summaries, diagnostics,
   MCSE, prior/conditional posterior prediction, manual fit caches and report/figure bundles.
 
@@ -69,10 +141,9 @@ aligns one-dimensional and between-item MGMFRM response/prior conventions.
 Its one-dimensional model differs from the rater-step scalar GMFRM above;
 see the [equations](model-equations.md#One-versus-multiple-dimensions-under-the-same-kernel).
 
-All five reject anchors and fitted DFF terms. Broader discrimination, rating-scale
-generalized kernels and exploratory or rotated loadings remain outside these fitting routes.
+All five reject anchors and fitted DFF terms. Broader discrimination structures, rating-scale fixed-Q MGMFRM and exploratory or rotated loadings remain outside these fitting routes.
 For three pure-Q traits, [Correlations among Three Traits](correlated-3d.md)
-(`Experimental.Correlated3D`, also accessible via `Experimental.correlated(spec; scales = ...)`
+(`Models.Correlated3D`, also accessible via `Models.correlated(spec; scales = ...)`
 on a 3D pure-Q `mfrm_spec`) admits its restricted three-trait normalized exchangeable model.
 
 The [D1 slope restriction](#Matched-fixed-and-estimated-item-slopes) and
@@ -89,11 +160,12 @@ the fixed Q-matrix.
 
 Likewise, the GMFRM compatibility selector `discrimination = :rater` does not
 mean that item/task discrimination is absent. Its source-aligned kernel uses
-the effective multiplier `item_discrimination[i] * rater_consistency[r]`.
-Each rater has one step vector that is shared across items and persons on the
-direct parameter scale. With `K` categories, the first step is fixed to zero,
-`K - 2` steps per rater are free, and the final step is reconstructed so the
-remaining steps sum to zero. The effective response-scale spacing also depends
+the effective multiplier `L * item_discrimination[i] * rater_consistency[r]`.
+Set `source_logit_scale` to a finite positive value (default 1.0). With
+`thresholds=:partial_credit`, each rater has a step vector shared across
+items and persons. With `thresholds=:rating_scale`, all raters share one
+vector. Each vector has a fixed zero baseline, `K - 2` free steps and
+a final step reconstructed to center the adjacent-category steps. The effective response-scale spacing also depends
 on the item-by-rater discrimination product.
 
 Inspect the executable contract before building a workflow:
@@ -104,7 +176,7 @@ using BayesianMGMFRM.GlassBox
 using BayesianMGMFRM.Legacy
 using Random
 
-contract = BayesianMGMFRM.Experimental.surface_contract()
+contract = BayesianMGMFRM.Models.surface_contract()
 contract.families.mfrm
 contract.families.mgmfrm
 contract.families.gmfrm
@@ -117,14 +189,14 @@ The [matched comparison guide](common_prediction_comparison.md#Matched-fixed-ver
 connects this specification to K-fold preparation, saved scores, numerical error
 and an explicitly unresolved model-choice result when evidence is insufficient.
 
-Use `Experimental.slope_restriction` to compare item slopes while keeping the
+Use `Models.slope_restriction` to compare item slopes while keeping the
 threshold owner, coefficient placement, scale constant and shared priors fixed.
 This first implementation uses one ability dimension, item-specific steps and
 rater consistency fixed at one in **both** models. It does not switch to the
 rater-step scalar GMFRM.
 
 ```julia
-E = BayesianMGMFRM.Experimental
+E = BayesianMGMFRM.Models
 base = mfrm_spec(data; family=:mgmfrm, dimensions=1,
     thresholds=:partial_credit, q_matrix=trues(length(data.item_levels), 1))
 fixed = E.slope_restriction(base;
@@ -192,7 +264,7 @@ a default coordinate choice or empirical model-selection performance.
 ## Fixed location and step mean profiles
 
 The D1 `slope_restriction` route defaults to `ad_backend=:auto` in
-`Experimental.fit`. It selects the validated analytic gradient for fixed-one
+`Models.fit`. It selects the validated analytic gradient for fixed-one
 or estimated-positive item slopes with rater consistency fixed at one,
 including the fixed mean profiles below. Eligibility follows the actual model,
 prior and declared category/constraint layout. It does not infer a different
@@ -201,9 +273,9 @@ Other model routes retain their existing defaults; no automatic benchmark or
 search across estimators is run. Once `model` and its explicit `prior` are prepared:
 
 ```julia
-selection = Experimental.surface_contract(model; prior).gradient_selection
+selection = Models.surface_contract(model; prior).gradient_selection
 # (requested = :auto, selected = :analytic, reason = :validated_d1_analytic_score)
-fit = Experimental.fit(model; prior,
+fit = Models.fit(model; prior,
     chains=4, warmup=1_500, ndraws=4_000, progress=SamplingProgress())
 fit_metadata(fit).sampler_controls.ad_backend # :analytic
 ```
@@ -222,7 +294,7 @@ Explicit prediction calls continue to return the requested observation and
 category arrays; those outputs can still be large. This memory change does not
 alter the model, prior, sampling accuracy, cache format or precision criteria.
 
-**Fixed-mean option:** `Experimental.MeanProfilePrior` adds explicit fixed means
+**Fixed-mean option:** `Models.MeanProfilePrior` adds explicit fixed means
 on the independent D1, item-owned PCM route with item slopes and rater
 consistency both fixed at one. This snapshot includes the option. Other models retain their
 existing priors; this is neither a scalar MFRM prior replacement nor a learned
@@ -237,7 +309,7 @@ priors for Chopin or another dataset.
 
 ```julia
 using Random
-E = BayesianMGMFRM.Experimental
+E = BayesianMGMFRM.Models
 # `fixed` is the fixed-one model constructed in the preceding section.
 base_prior = E.NormalizedMGMFRMPrior(; prior_model=:exchangeable,
     person_sd=.8/1.7, rater_sd=.6/1.7, item_sd=.5/1.7,
@@ -277,7 +349,7 @@ q, a centered score mean or an ordered mean profile as adequate calibration.
 Do not derive q from heldout outcomes and then call the resulting comparison
 out of sample.
 
-Pass `prior=profile_prior` to the existing `Experimental.fit`, prior prediction
+Pass `prior=profile_prior` to the existing `Models.fit`, prior prediction
 and common K-fold refit-plan APIs. Reports, target identities and manual fit
 caches retain the profile. Julia raw-coordinate fitting is supported; CmdStan
 fitting, automatic caches, free slopes, correlation, additional dimensions,
@@ -302,34 +374,32 @@ from choices that control computation or presentation.
 
 | Choice | Current entry and meaning | What to check |
 | --- | --- | --- |
-| Data/model | `FacetData`, `mfrm_spec`: roles, category order, thresholds, dimensions and Q; `Experimental.correlated` where supported | Q rows follow `data.item_levels`. Metadata such as `task` does not silently add a fitted effect. A changed model needs its own evidence |
-| Prior | An explicit supported prior, such as `Experimental.NormalizedMGMFRMPrior` with all scales | Free-coordinate SD, zero-sum kernel SD and transformed-effect SD differ. Fixed input scales are not learned population variances; a value in an example is not a recommended default |
-| Computation | `Experimental.fit`: backend, seed, chains, warmup, retained draws, target acceptance, depth and supported sampling coordinates | Record settings and actual diagnostics/MCSE. More draws do not repair a changed target. Current normalized CmdStan requires raw coordinates; the transformed-coordinate comparison is future work |
+| Data/model | `FacetData`, `mfrm_spec`: roles, category order, thresholds, dimensions and Q; `Models.correlated` where supported | Q rows follow `data.item_levels`. Metadata such as `task` does not silently add a fitted effect. A changed model needs its own evidence |
+| Prior | An explicit supported prior, such as `Models.NormalizedMGMFRMPrior` with all scales | Free-coordinate SD, zero-sum kernel SD and transformed-effect SD differ. Fixed input scales are not learned population variances; a value in an example is not a recommended default |
+| Computation | `Models.fit`: backend, seed, chains, warmup, retained draws, target acceptance, depth and supported sampling coordinates | Record settings and actual diagnostics/MCSE. More draws do not repair a changed target. Current normalized CmdStan requires raw coordinates; the transformed-coordinate comparison is future work |
 | Prediction/evaluation | Native prediction methods; opt-in common adapter with dataset/observation IDs and explicit criterion names | Known fitted rows, heldout rows and unknown levels are different targets. Common criteria require all retained draws; a plotting subset cannot be passed as a full likelihood sample |
-| Output | `save_fit_cache`/`load_fit_cache`, `fit_report` and `save_fit_report_bundle` | Preserve model/prior metadata and warnings. Report completeness is not convergence or scientific acceptance; automatic request caching has narrower type coverage than manual save/reload |
+| Output | `save_fit_cache`/`load_fit_cache`, `fit_report` and `save_fit_report_bundle` | Preserve model/prior metadata and warnings. Assess convergence and model fit before interpreting a complete report. Automatic request caching has narrower type coverage than manual save/reload |
 
-In Julia's help mode, inspect `?BayesianMGMFRM.Experimental.fit` and
-`?BayesianMGMFRM.Experimental.NormalizedMGMFRMPrior`. In a script or notebook:
+In Julia's help mode, inspect `?BayesianMGMFRM.Models.fit` and
+`?BayesianMGMFRM.Models.NormalizedMGMFRMPrior`. In a script or notebook:
 
 ```julia
-@doc BayesianMGMFRM.Experimental.fit
-@doc BayesianMGMFRM.Experimental.NormalizedMGMFRMPrior
+@doc BayesianMGMFRM.Models.fit
+@doc BayesianMGMFRM.Models.NormalizedMGMFRMPrior
 @doc posterior_mcse
 ```
 
 Start with the [normalized-prior walkthrough](examples.md#Explicit-normalized-prior-MGMFRM-workflow)
 for fitting, diagnostics and saved reports, and the
 [saved prediction and recovery guide](common_prediction_comparison.md)
-for common comparison, K-fold scoring, named recovery and their limitations. These guides
-describe current behavior. Recommendations about scientifically supported priors,
-prediction domains and final API stability await the corresponding evidence and
-review; documentation of existing behavior need not wait for those decisions.
+for common comparison, K-fold scoring, named recovery and their limitations. Use those guides to check the prior and which facet levels are represented
+in the prediction task before interpreting a comparison.
 
 ## Fixed-coefficient multidimensional MFRM
 
 Use `mfrm_spec(data; family = :mfrm, dimensions = 2, q_matrix,
 dimension_labels, thresholds = :partial_credit)` followed by
-`BayesianMGMFRM.Experimental.fit(spec; backend = :advancedhmc)` or
+`BayesianMGMFRM.Models.fit(spec; backend = :advancedhmc)` or
 `backend = :cmdstan`. Q rows follow `data.item_levels`. Multiple active cells in a row give
 an additive, compensatory within-item sum. Q is fixed, not estimated. Review
 `q_matrix_validation(spec)` for coverage and identification warnings, including
@@ -415,14 +485,14 @@ those models. Individual-coordinate diagnostics remain available.
 ### Exchangeable rater prior
 
 When every rater should have the same prior severity distribution regardless of
-their ID, explicitly select `Experimental.ExchangeablePrior`. For example:
+their ID, explicitly select `Models.ExchangeablePrior`. For example:
 
 ```julia
-prior = BayesianMGMFRM.Experimental.ExchangeablePrior(
+prior = BayesianMGMFRM.Models.ExchangeablePrior(
     rater_kernel_sd = 0.4, person_sd = 0.7, item_sd = 0.6, step_sd = 0.5)
-check = BayesianMGMFRM.Experimental.prior_predictive_check(spec;
+check = BayesianMGMFRM.Models.prior_predictive_check(spec;
     prior, ndraws = 1000, rng = MersenneTwister(42))
-fit_result = BayesianMGMFRM.Experimental.fit(spec; prior, backend = :advancedhmc)
+fit_result = BayesianMGMFRM.Models.fit(spec; prior, backend = :advancedhmc)
 save_fit_cache("exchangeable-fit.jls", fit_result)
 restored = load_fit_cache("exchangeable-fit.jls")
 ```
@@ -441,7 +511,7 @@ item and free-step prior meanings and location constraints stay as described
 above. For correlated abilities, the LKJ prior and Fisher-z Jacobian also apply.
 These scales remain fixed inputs, not learned variance components.
 
-Both backends return `Experimental.ExchangeableMFRMFit`, supporting the same
+Both backends return `Models.ExchangeableMFRMFit`, supporting the same
 summaries, diagnostics, plots and manual cache operations. Reports default to
 reader-facing output and preserve kernel, marginal and contrast scales. Old
 saved fits retain their original priors; selecting this prior requires a new
@@ -449,7 +519,7 @@ fit. Scalar MFRM, GMFRM and MGMFRM do not accept it.
 
 ### Fitting and saved results
 
-With `BayesianMGMFRM.Legacy.MFRMPrior`, both backends return `Experimental.MultidimensionalMFRMFit`. Warmup telemetry is
+With `BayesianMGMFRM.Legacy.MFRMPrior`, both backends return `Models.MultidimensionalMFRMFit`. Warmup telemetry is
 recorded by default; set `record_warmup = false` to omit it. The common default
 is 100 warmup and 100 retained draws per chain, with two chains. These are
 computational defaults, not evidence of adequate MCMC precision.
@@ -459,7 +529,7 @@ Use `diagnostics(fit)`, `posterior_summary(fit)` and
 coordinates; `fit_metadata(fit)` records the prior, backend and target identity.
 `save_fit_cache`/`load_fit_cache` and `save_fit_report_bundle` support this result,
 including named-dimension figures. See the [runnable example](examples.md#Fixed-coefficient-multidimensional-MFRM).
-Automatic request caching and `Experimental.preview` remain limited to
+Automatic request caching and `Models.preview` remain limited to
 GMFRM/MGMFRM. Prior prediction also supports this MFRM model; inspect its design with
 `getdesign(spec; preview = true)`. Stable `fit(spec)` does not accept it.
 
@@ -488,9 +558,9 @@ When the two abilities may be related in the population, select that model
 explicitly. Starting from a two-dimensional MFRM `spec` as above:
 
 ```julia
-model = BayesianMGMFRM.Experimental.correlated(spec; lkj_eta = 2)
-BayesianMGMFRM.Experimental.surface_contract(model)
-result = BayesianMGMFRM.Experimental.fit(model;
+model = BayesianMGMFRM.Models.correlated(spec; lkj_eta = 2)
+BayesianMGMFRM.Models.surface_contract(model)
+result = BayesianMGMFRM.Models.fit(model;
     backend = :advancedhmc, prior = BayesianMGMFRM.Legacy.MFRMPrior(), seed = 42)
 diagnostics(result) # Review R-hat, ESS and sampler warnings before interpretation.
 BayesianMGMFRM.direct_posterior_summary(result)
@@ -502,7 +572,7 @@ save_fit_report_bundle("correlated-report", restored)
 ```
 
 Choose `backend = :cmdstan` for the same model on CmdStan. With `BayesianMGMFRM.Legacy.MFRMPrior`, both routes return
-`Experimental.CorrelatedMFRMFit`. The original `spec` still denotes independent
+`Models.CorrelatedMFRMFit`. The original `spec` still denotes independent
 abilities. This model requires between-item Q, at least two pure items per
 dimension, and observations in both dimensions for every person. These checks
 do not establish adequate information or recovery for a particular dataset.
@@ -531,7 +601,7 @@ independent `spec` and the correlated `model` above are supported:
 ```julia
 using Random
 prior = BayesianMGMFRM.Legacy.MFRMPrior(person_sd = 0.7, rater_sd = 0.4, item_sd = 0.6, step_sd = 0.5)
-prior_check = BayesianMGMFRM.Experimental.prior_predictive_check(model;
+prior_check = BayesianMGMFRM.Models.prior_predictive_check(model;
     prior, ndraws = 1000, rng = MersenneTwister(42))
 prior_check.parameter_summary  # model-scale medians and central 95% prior intervals
 predictive_check_summary(prior_check; interval = 0.9)
@@ -743,9 +813,9 @@ spec = mfrm_spec(data;
     q_matrix = Bool[1 0; 0 1],
 )
 
-design = BayesianMGMFRM.Experimental.preview(spec)
+design = BayesianMGMFRM.Models.preview(spec)
 
-fit_result = BayesianMGMFRM.Experimental.fit(spec;
+fit_result = BayesianMGMFRM.Models.fit(spec;
     backend = :advancedhmc,
     ndraws = 500,
     warmup = 500,
@@ -759,7 +829,7 @@ deviations of independent zero-centered normal priors on the raw unconstrained
 coordinates; they are not priors on the transformed direct parameters:
 
 ```julia
-unit_raw_prior = BayesianMGMFRM.Experimental.GeneralizedPrior(;
+unit_raw_prior = BayesianMGMFRM.Models.GeneralizedPrior(;
     person_sd = 1.0,
     rater_sd = 1.0,
     item_sd = 1.0,
@@ -768,13 +838,13 @@ unit_raw_prior = BayesianMGMFRM.Experimental.GeneralizedPrior(;
     step_sd = 1.0,
 )
 
-prior_check = BayesianMGMFRM.Experimental.prior_predictive_check(spec;
+prior_check = BayesianMGMFRM.Models.prior_predictive_check(spec;
     prior = unit_raw_prior,
     ndraws = 500,
     rng = Random.MersenneTwister(20260813),
 )
 
-sensitivity_fit = BayesianMGMFRM.Experimental.fit(spec;
+sensitivity_fit = BayesianMGMFRM.Models.fit(spec;
     prior = unit_raw_prior,
     backend = :advancedhmc,
     ndraws = 500,
@@ -841,7 +911,7 @@ constrained rater vector, including its reconstructed coordinate; the default
 raw-prior path applies it only to the free coordinates. Matching the response equation
 or the two package backends therefore does not establish source-posterior
 equivalence. The explicit normalized source and exchangeable MGMFRM routes
-below are separate targets. `Experimental.ExchangeablePrior` above remains
+below are separate targets. `Models.ExchangeablePrior` above remains
 fixed-coefficient MFRM-only. Choosing scientific scales and replacing the raw
 default remain separate decisions.
 
@@ -857,7 +927,7 @@ scale settings:
 | Normalized exchangeable reference | Symmetric zero-sum severity, log-consistency and item-step blocks | Explicit `NormalizedMGMFRMPrior(prior_model=:exchangeable, ...)`; candidate when rater IDs carry no prior scientific distinction. |
 | Normalized source reference | Same severity/step blocks; log-consistency additionally distinguishes an explicit rater | Explicit `NormalizedMGMFRMPrior(prior_model=:source, source_rater=..., ...)`; comparison against a declared source target. |
 
-Use `Experimental.NormalizedMGMFRMPrior` to carry one explicit prior through
+Use `Models.NormalizedMGMFRMPrior` to carry one explicit prior through
 prediction, fitting, manual caches and reports. Specify all six scales and the
 prior family; the constructor does not select scientific widths. This applies
 to fixed-Q MGMFRM with estimated loadings and identity latent correlation.
@@ -885,8 +955,7 @@ explicit transformed route; raw records may omit this field.
 Correlated MGMFRM and automatic request caching are not connected for this prior. Existing private
 v1/v2 sample records keep their formats and identities; the public result and
 manual fit cache have separate types/schemas. Existing raw fits keep their
-meaning. Numerical and workflow checks do not establish scientific acceptance
-or validate every mixed-Q design.
+meaning. Numerical and workflow checks cover only the designs reported here.
 
 For a symmetric zero-sum block of length n, kernel SD `tau` gives marginal
 SD `tau*sqrt((n-1)/n)` and pairwise contrast SD `sqrt(2)*tau`. The raw free SD
@@ -989,7 +1058,7 @@ offsets with AdvancedHMC:
 ```julia
 coordinates = :orthogonal_person_mean_item_offset
 controls = (; chains = 4, warmup = 1000, ndraws = 1000, seed = 42, step_size = 0.03)
-fit_result = BayesianMGMFRM.Experimental.fit(spec;
+fit_result = BayesianMGMFRM.Models.fit(spec;
     sampling_coordinates = coordinates, controls...)
 check = diagnostics(fit_result; include_location = true)
 check.summary
@@ -1016,7 +1085,7 @@ With the default raw `GeneralizedPrior`, automatic caching accepts the same opti
 (`NormalizedMGMFRMPrior` uses manual save/reload only):
 
 ```julia
-cached_result = BayesianMGMFRM.Experimental.cached_fit(spec;
+cached_result = BayesianMGMFRM.Models.cached_fit(spec;
     cache_path = "mgmfrm-location.jls",
     sampling_coordinates = coordinates, controls...)
 ```
@@ -1082,12 +1151,12 @@ constructs its own small rating panel and checks save/reload. Its `--cmdstan`
 option selects the corresponding backend.
 
 ```julia
-model = BayesianMGMFRM.Experimental.correlated(spec; lkj_eta = 2)
-prior = BayesianMGMFRM.Experimental.GeneralizedPrior(
+model = BayesianMGMFRM.Models.correlated(spec; lkj_eta = 2)
+prior = BayesianMGMFRM.Models.GeneralizedPrior(
     person_sd = 0.7, rater_sd = 0.4, item_sd = 0.6,
     log_discrimination_sd = 0.3, log_consistency_sd = 0.2, step_sd = 0.5,
 )
-result = BayesianMGMFRM.Experimental.fit(model;
+result = BayesianMGMFRM.Models.fit(model;
     prior, backend = :advancedhmc, ndraws = 100, warmup = 100, chains = 2, seed = 92141,
 )
 fit_metadata(result)
@@ -1104,7 +1173,7 @@ posterior_mcse(restored)
 Here `spec` must be an admitted two-dimensional `family = :mgmfrm` specification;
 the original remains an independent model. The scales and small sampler budget
 above illustrate the API, not analysis recommendations. Inspect
-`Experimental.surface_contract(model)` for the exact operation boundary.
+`Models.surface_contract(model)` for the exact operation boundary.
 An explicit `GeneralizedPrior` is required for both prior prediction and fitting
 this combined model.
 
@@ -1112,7 +1181,7 @@ Julia fitting defaults to `ad_backend=:auto`, selecting an exact analytic
 gradient for the admitted correlated 2D pure-Q target. This includes positive
 loadings, product-one rater consistency, reconstructed severity/step constraints,
 the correlated ability prior and the LKJ/tanh Jacobian. Inspect
-`Experimental.surface_contract(model).gradient_selection` before fitting and
+`Models.surface_contract(model).gradient_selection` before fitting and
 `fit_metadata(result).sampler_controls.ad_backend` for the actual choice.
 Explicit `:ForwardDiff`, `:ReverseDiff` and `:analytic` requests are honored;
 a numerical error does not cause a silent switch. This changes computation,
@@ -1132,7 +1201,7 @@ from 1 to 10,000, not a standard deviation. Its prior is declared on rho and
 ends in Fisher z. Priors anchor locations/scales that the conditional likelihood
 alone does not identify; successful sampling does not resolve that distinction.
 
-Julia and `backend = :cmdstan` return `Experimental.CorrelatedMGMFRMFit`.
+Julia and `backend = :cmdstan` return `Models.CorrelatedMGMFRMFit`.
 Raw/direct summaries, MCSE, diagnostics, metadata, full `fit_artifact` and manual
 fit caches preserve the prior and z/rho meanings. `diagnostics` retains the fitted
 thresholds; MCSE applies no precision acceptance margin. The dedicated fit cache
@@ -1151,7 +1220,7 @@ Use the same explicit prior to examine implied ratings before fitting:
 
 ```julia
 using Random
-before = BayesianMGMFRM.Experimental.prior_predictive_check(model;
+before = BayesianMGMFRM.Models.prior_predictive_check(model;
     prior, ndraws = 1000, rng = MersenneTwister(41))
 predictive_check_summary(before; include_grouped = true)
 
@@ -1263,13 +1332,13 @@ correlation_spec = mfrm_spec(data;
     q_matrix = Bool[1 0; 0 1; 1 0; 0 1],
 )
 
-candidate = BayesianMGMFRM.Experimental.
+candidate = BayesianMGMFRM.Models.
     free_latent_correlation_2d_candidate(correlation_spec; lkj_eta = 2)
 
 raw = BayesianMGMFRM.initial_params(candidate; zrho = 0.0)
-state = BayesianMGMFRM.Experimental.
+state = BayesianMGMFRM.Models.
     free_latent_correlation_2d_state(candidate, raw)
-diagnostics = BayesianMGMFRM.Experimental.
+diagnostics = BayesianMGMFRM.Models.
     free_latent_correlation_2d_diagnostics(
         correlation_spec,
         raw;
@@ -1288,7 +1357,7 @@ convergence or response-level recovery.
 
 ## Stability and evidence limits
 
-The `BayesianMGMFRM.Experimental` interfaces may change in a minor release;
+The `BayesianMGMFRM.Models` interfaces may change in a minor release;
 pin the package version when using these interfaces. A successful run demonstrates
 only that exact configuration. It does not establish broader source-equation coverage,
 identification robustness, known-truth recovery, predictive validity,
@@ -1308,31 +1377,31 @@ authenticity, or external validation.
 ## API reference
 
 ```@raw html
-<a id="BayesianMGMFRM.Experimental"></a>
-<a id="BayesianMGMFRM.Experimental.GMFRMFit"></a>
-<a id="BayesianMGMFRM.Experimental.MGMFRMFit"></a>
-<a id="BayesianMGMFRM.Experimental.MultidimensionalMFRMFit"></a>
-<a id="BayesianMGMFRM.Experimental.CorrelatedMFRMSpec"></a>
-<a id="BayesianMGMFRM.Experimental.CorrelatedMFRMFit"></a>
-<a id="BayesianMGMFRM.Experimental.CorrelatedMGMFRMSpec"></a>
-<a id="BayesianMGMFRM.Experimental.CorrelatedMGMFRMFit"></a>
-<a id="BayesianMGMFRM.Experimental.ExchangeablePrior"></a>
-<a id="BayesianMGMFRM.Experimental.ExchangeableMFRMFit"></a>
-<a id="BayesianMGMFRM.Experimental.correlated"></a>
-<a id="BayesianMGMFRM.Experimental.GeneralizedPrior"></a>
-<a id="BayesianMGMFRM.Experimental.NormalizedMGMFRMPrior"></a>
-<a id="BayesianMGMFRM.Experimental.NormalizedMGMFRMFit"></a>
-<a id="BayesianMGMFRM.Experimental.surface_contract"></a>
-<a id="BayesianMGMFRM.Experimental.free_latent_correlation_2d_contract"></a>
-<a id="BayesianMGMFRM.Experimental.preview"></a>
-<a id="BayesianMGMFRM.Experimental.prior_predict"></a>
-<a id="BayesianMGMFRM.Experimental.prior_predictive_check"></a>
-<a id="BayesianMGMFRM.Experimental.free_latent_correlation_2d_candidate"></a>
-<a id="BayesianMGMFRM.Experimental.free_latent_correlation_2d_state"></a>
-<a id="BayesianMGMFRM.Experimental.free_latent_correlation_2d_diagnostics"></a>
-<a id="BayesianMGMFRM.Experimental.fit"></a>
-<a id="BayesianMGMFRM.Experimental.fit_cache_key"></a>
-<a id="BayesianMGMFRM.Experimental.cached_fit"></a>
+<a id="BayesianMGMFRM.Models"></a>
+<a id="BayesianMGMFRM.Models.GMFRMFit"></a>
+<a id="BayesianMGMFRM.Models.MGMFRMFit"></a>
+<a id="BayesianMGMFRM.Models.MultidimensionalMFRMFit"></a>
+<a id="BayesianMGMFRM.Models.CorrelatedMFRMSpec"></a>
+<a id="BayesianMGMFRM.Models.CorrelatedMFRMFit"></a>
+<a id="BayesianMGMFRM.Models.CorrelatedMGMFRMSpec"></a>
+<a id="BayesianMGMFRM.Models.CorrelatedMGMFRMFit"></a>
+<a id="BayesianMGMFRM.Models.ExchangeablePrior"></a>
+<a id="BayesianMGMFRM.Models.ExchangeableMFRMFit"></a>
+<a id="BayesianMGMFRM.Models.correlated"></a>
+<a id="BayesianMGMFRM.Models.GeneralizedPrior"></a>
+<a id="BayesianMGMFRM.Models.NormalizedMGMFRMPrior"></a>
+<a id="BayesianMGMFRM.Models.NormalizedMGMFRMFit"></a>
+<a id="BayesianMGMFRM.Models.surface_contract"></a>
+<a id="BayesianMGMFRM.Models.free_latent_correlation_2d_contract"></a>
+<a id="BayesianMGMFRM.Models.preview"></a>
+<a id="BayesianMGMFRM.Models.prior_predict"></a>
+<a id="BayesianMGMFRM.Models.prior_predictive_check"></a>
+<a id="BayesianMGMFRM.Models.free_latent_correlation_2d_candidate"></a>
+<a id="BayesianMGMFRM.Models.free_latent_correlation_2d_state"></a>
+<a id="BayesianMGMFRM.Models.free_latent_correlation_2d_diagnostics"></a>
+<a id="BayesianMGMFRM.Models.fit"></a>
+<a id="BayesianMGMFRM.Models.fit_cache_key"></a>
+<a id="BayesianMGMFRM.Models.cached_fit"></a>
 ```
 
 The [API reference](api-experimental.md) documents the model types,

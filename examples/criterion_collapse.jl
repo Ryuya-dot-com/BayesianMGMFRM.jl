@@ -1,6 +1,6 @@
 module CriterionCollapseExample
 using BayesianMGMFRM
-const C=BayesianMGMFRM.Experimental.CriterionCollapse
+const C=BayesianMGMFRM.Models.CriterionCollapse
 """Fixed simulated input and illustrative prior; no random data generation."""
 function inputs()
     table=include(joinpath(@__DIR__,"data/criterion_collapse_ordinary.jl"))

@@ -379,6 +379,10 @@ function fit(target::AbstractTarget;
         step_size, init_jitter, metric, progress, chain_execution, max_parallel_chains,
         ad_backend = :analytic, record_warmup = true,
     )
+    return _finish_nuts_fit(canonical_target, orthogonal_target, run)
+end
+
+function _finish_nuts_fit(canonical_target, orthogonal_target, run)
     if orthogonal_target !== nothing
         run = _map_givens_run_to_raw(orthogonal_target, run)
     end
@@ -739,7 +743,7 @@ function save_computed(path, computed)
     # Publish a complete JSON file without replacing an existing path, even in a race.
     mkpath(dirname(path))
     mktemp(dirname(path)) do temporary, io
-        B.JSON3.write(io, B.Experimental.JointRatings.W.jsonsafe(computed))
+        B.JSON3.write(io, B.Models.JointRatings.W.jsonsafe(computed))
         close(io)
         hardlink(temporary, path)
     end

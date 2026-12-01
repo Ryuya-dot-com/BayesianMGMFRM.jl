@@ -72,12 +72,9 @@
     )
     @test getdesign(gmfrm_rating_scale; preview = true).spec === gmfrm_rating_scale
     @test getdesign(gmfrm_anchored; preview = true).spec === gmfrm_anchored
-    check_guarded_rejection(guarded_error(() -> fit(
-        gmfrm_rating_scale;
-        experimental = true,
-        ndraws = 1,
-        warmup = 0,
-    )), :thresholds)
+    @test model_equation(gmfrm_rating_scale).fit_available
+    @test !model_equation(gmfrm_rating_scale).experimental_fit_available
+    @test_throws ArgumentError fit(gmfrm_anchored; ndraws=1, warmup=0)
     check_guarded_rejection(guarded_error(() -> fit(
         gmfrm_anchored;
         experimental = true,
@@ -90,11 +87,10 @@
         backend = :advancedhmc,
         seed = 1,
     )), :anchors)
-    check_guarded_rejection(guarded_error(() -> pointwise_loglikelihood_matrix(
-        getdesign(gmfrm_rating_scale; preview = true),
-        zeros(1, 1);
-        parameter_space = :raw,
-    )), :thresholds)
+    shared_target = BayesianMGMFRM._gmfrm_promotion_candidate_logdensity(gmfrm_rating_scale)
+    shared_scores = pointwise_loglikelihood_matrix(shared_target.design,
+        zeros(1, shared_target.blueprint.n_parameters); parameter_space=:raw)
+    @test all(isfinite, shared_scores)
 
     invalid_mgmfrm_specs = (
         thresholds = mfrm_spec(
@@ -242,7 +238,7 @@
         if row.scope === :scalar_gmfrm_guarded_experimental)
     mgmfrm_surface = only(row for row in ladder
         if row.scope === :fixed_q_confirmatory_mgmfrm_guarded_experimental)
-    @test gmfrm_surface.threshold_regimes == (:partial_credit,)
+    @test gmfrm_surface.threshold_regimes == (:partial_credit, :rating_scale)
     @test gmfrm_surface.spec_discrimination == (:rater,)
     @test mgmfrm_surface.threshold_regimes == (:partial_credit,)
     @test mgmfrm_surface.spec_discrimination == (:none,)

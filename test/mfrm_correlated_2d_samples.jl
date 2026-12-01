@@ -37,7 +37,7 @@ include("test_groups.jl")
             @test !ispath(joinpath(dir,"never-compile"))
         end
         @test_throws ArgumentError B._mfrm_correlated_2d_sample(target;backend=:julia)
-        @test_throws ArgumentError B.Experimental.fit(target)
+        @test_throws ArgumentError B.Models.fit(target)
         pointwise = B._mfrm_fixed_q_pointwise(target.base,x[1:end-1])
         lp = B.LogDensityProblems.logdensity(target,x)
         # Place zrho first and reverse the columns to check named, not positional, mapping.
@@ -74,9 +74,9 @@ function check_samples(categories,backend,directory)
     controls = (; backend, ndraws=12, warmup=10, chains=2,
         seed=20260917, step_size=0.03, max_depth=4, init_jitter=0.02, record_warmup, options...)
     result = if categories == 4
-        model = B.Experimental.correlated(specification(categories); lkj_eta=categories+1)
-        fit = B.Experimental.fit(model; prior=PRIOR, init=initial, controls...)
-        @test fit isa B.Experimental.CorrelatedMFRMFit
+        model = B.Models.correlated(specification(categories); lkj_eta=categories+1)
+        fit = B.Models.fit(model; prior=PRIOR, init=initial, controls...)
+        @test fit isa B.Models.CorrelatedMFRMFit
         save_fit_cache(joinpath(directory, "fit.jls"), fit)
         restored = load_fit_cache(joinpath(directory, "fit.jls"))
         @test isequal(B.direct_posterior_summary(restored), B.direct_posterior_summary(fit))

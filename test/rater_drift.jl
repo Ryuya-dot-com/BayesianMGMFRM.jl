@@ -1,12 +1,12 @@
 module RaterDriftChecks
 using Test, SHA, JSON3
 import BayesianMGMFRM as B
-const D=B.Experimental.RaterDrift
+const D=B.Models.RaterDrift
 
 function checks(;saved_paths=String[])
     @testset "RW1 input and saved computed reports" begin
         @test D.contract().fitting && !D.contract().scientific_acceptance
-        @test :RaterDrift in B.Experimental.surface_contract().reader_facing_bindings
+        @test :RaterDrift in B.Models.surface_contract().reader_facing_bindings
         rows=[(;event_id="e$j-$r",performance="recording",rater="judge$r",time="year$j",score=0)
             for j in (1,3) for r in 1:2]
         args=(;categories=3,time_ticks=[1,2,3],time_labels=["year1","year2","year3"],

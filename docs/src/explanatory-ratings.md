@@ -228,6 +228,17 @@ Add their joint posterior draws for absolute ability on the centered-facet
 scale. Shared facet effects enter with a minus sign in the adjacent logit.
 Their SD measures event variation, with no sign attached.
 
+In a simulation, each of 60 people was assigned three of six judges. Each assigned
+judge rated the person on four criteria.
+When the true person-by-judge SD was 0.60 logit, adding the shared effect raised
+95% person interval coverage from 80.69% to 94.83% across 200 datasets. Intervals
+widened by 0.60 logit on average, with similar point-estimate RMSE. With four
+chains and 1,000 warmup and 1,000 retained draws per chain, 198 of 200 shared
+fits passed whole-fit diagnostics in that condition at target acceptance 0.90.
+At true SD zero, raising target acceptance from 0.90 to 0.95 reduced the number
+of fits with divergences from 31 to 3. Whole-fit qualification rose from 150 to
+172 of 200, with 24 fits still exceeding R-hat 1.01 at the higher setting.
+
 HalfNormal and Half-t priors have positive density at zero but no point mass
 there. They permit learning small SDs without guaranteeing unbiased boundary
 estimation. With a continuous SD prior, `Pr(σ > 0)` is one and is not evidence

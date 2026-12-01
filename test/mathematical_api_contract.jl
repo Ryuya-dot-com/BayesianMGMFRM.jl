@@ -1,7 +1,7 @@
 module MathematicalAPIContractChecks
 using BayesianMGMFRM, Test
 const B = BayesianMGMFRM
-const SA = B.Experimental.StarAssociation
+const SA = B.Models.StarAssociation
 include("fixtures/experimental_diagnostic_record.jl")
 
 @testset "Experimental qualification obeys controls and original diagnostic scope" begin

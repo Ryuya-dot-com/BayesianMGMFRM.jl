@@ -39,7 +39,7 @@ end
         interval=0.90, failures=Pair[], posterior=nothing)
 
 Compare explicitly supplied normalized MGMFRM priors on the same observed rating
-design. `priors` contains `id => Experimental.NormalizedMGMFRMPrior` pairs; only
+design. `priors` contains `id => Models.NormalizedMGMFRMPrior` pairs; only
 `log_discrimination_sd` may differ. `seeds` maps each available ID to an explicit
 nonnegative integer seed. `ndraws >= 2` is required, with no automatic extra draws.
 Each variant uses the existing prior-predictive generator with its own seeded

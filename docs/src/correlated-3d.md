@@ -5,12 +5,18 @@ scales. Constructing `target` is inspection only. `generate` creates artificial
 responses; `fit` starts MCMC. Run those stages deliberately, or use a compatible
 saved result for reporting. One generated dataset is not a recovery or SBC study.
 
-Use `BayesianMGMFRM.Experimental.Correlated3D` when item content specifies three
+Use `BayesianMGMFRM.Models.Correlated3D` when item content specifies three
 traits and the question concerns their population correlations. This opt-in
 workflow estimates item discriminations and rater consistencies, reports named
 marginal and partial correlations, and preserves joint posterior draws.
 A successful fit does not establish construct validity,
 adequate fit, calibrated uncertainty or the need for three dimensions.
+
+The dedicated Julia estimation workflow is Domain-Scoped when
+`validate_design(target).domain_scoped_regime.passed` is true. The check covers
+the declared pure-Q design, per-dimension connectivity and observation coverage.
+Inspect whole-fit diagnostics and MCSE for the marginal or partial correlation
+you intend to report.
 
 ## Model and input
 
@@ -44,7 +50,7 @@ the mask. `generate` explicitly replaces them with one prior-generated dataset.
 
 ```julia
 using BayesianMGMFRM
-C = BayesianMGMFRM.Experimental.Correlated3D
+C = BayesianMGMFRM.Models.Correlated3D
 cells = [(p, i, r) for p in 1:3 for i in 1:6 for r in 1:3]
 table = (person=first.(cells), item=getindex.(cells, 2), rater=last.(cells),
          score=[mod(p+i+r, 4) for (p,i,r) in cells])
@@ -117,13 +123,13 @@ request cache or automatic refit when restoration fails.
 ## API
 
 ```@docs
-BayesianMGMFRM.Experimental.Correlated3D.contract
-BayesianMGMFRM.Experimental.Correlated3D.model
-BayesianMGMFRM.Experimental.Correlated3D.generate
-BayesianMGMFRM.Experimental.Correlated3D.fit
-BayesianMGMFRM.Experimental.Correlated3D.report
-BayesianMGMFRM.Experimental.Correlated3D.probabilities
-BayesianMGMFRM.Experimental.Correlated3D.save_result
-BayesianMGMFRM.Experimental.Correlated3D.load_result
-BayesianMGMFRM.Experimental.Correlated3D.save_report
+BayesianMGMFRM.Models.Correlated3D.contract
+BayesianMGMFRM.Models.Correlated3D.model
+BayesianMGMFRM.Models.Correlated3D.generate
+BayesianMGMFRM.Models.Correlated3D.fit
+BayesianMGMFRM.Models.Correlated3D.report
+BayesianMGMFRM.Models.Correlated3D.probabilities
+BayesianMGMFRM.Models.Correlated3D.save_result
+BayesianMGMFRM.Models.Correlated3D.load_result
+BayesianMGMFRM.Models.Correlated3D.save_report
 ```

@@ -1,7 +1,7 @@
 module RaterGroupPredictiveChecks
 using Test, Statistics
 import BayesianMGMFRM as B
-const RG=B.Experimental.RaterGroupEffects
+const RG=B.Models.RaterGroupEffects
 function fixture(K=3,start=0)
     rows=[(;person="p$p",rater="r$r",item="i$i",group=p<=2 ? "A" : "B",
         score=start+mod(p+r+i,K-1)) for p in 1:4 for r in 1:2 for i in 1:2]

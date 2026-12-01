@@ -1,6 +1,6 @@
 module ComparisonAPIContractChecks
 using BayesianMGMFRM, Test, Random
-const B=BayesianMGMFRM;const SA=B.Experimental.StarAssociation;const E=B.Experimental
+const B=BayesianMGMFRM;const SA=B.Models.StarAssociation;const E=B.Experimental
 include("common_prediction_fixtures.jl")
 include("../examples/star_association.jl")
 const INPUT=StarAssociationExample.inputs()
@@ -12,6 +12,34 @@ function star_fixture(;rows=INPUT.rows,criteria=INPUT.criterion_specs,prior=INPU
     cfg=SA._build_sampler_config(ndraws=12,warmup=5,chains=2)
     SA._build_star_result(m,cfg,[.1sin(i+j) for i in 1:24,j in 1:m.dim],NamedTuple[],NamedTuple[];
         provenance=(;operation=:deterministic_test_fixture))
+end
+
+@testset "Star pointwise likelihood keeps one value per rating event" begin
+    res = star_fixture()
+    m = res.model
+    full_table = criteria(res; chunk_size=5, retain_pointwise_matrix=true).result.pointwise_matrix
+    for s in axes(res.draws,1)
+        @test SA.pointwise_loglikelihood(m,view(res.draws,s,:)) == full_table[s,:]
+    end
+    grid = range(-0.2,0.2; length=m.dim)
+    @test SA.pointwise_loglikelihood(m,grid) == SA.pointwise_loglikelihood(m,collect(grid))
+    @test SA.logdensity_and_gradient(m,grid) == SA.logdensity_and_gradient(m,collect(grid))
+
+    # Hold the facets and their coordinate system fixed as event counts grow.
+    small = SA.with_options(m; parameterization=:ncp, basis_order=:legacy_lexicographic)
+    events = repeat(eachindex(small.entity),64)
+    large = SA.model_from_indexed(small.entity[events],small.rater[events],small.y[:,events],small.criteria;
+        prior=small.prior, entity_levels=small.entity_levels, rater_levels=small.rater_levels,
+        event_ids=string.(eachindex(events)), parameterization=small.spec)
+    q = Float32.(res.draws[1,:])
+    @test SA.pointwise_loglikelihood(large,q) == SA.pointwise_loglikelihood(small,Float64.(q))[events]
+    pointwise(m) = SA.pointwise_loglikelihood(m,q)
+    pointwise(small)
+    pointwise(large)
+    small_bytes = @allocated pointwise(small)
+    large_bytes = @allocated pointwise(large)
+    output_growth = (length(large.entity) - length(small.entity)) * sizeof(Float64)
+    @test large_bytes <= small_bytes + output_growth + 4096
 end
 
 @testset "Star comparison binds actual outcomes and retains named inputs" begin

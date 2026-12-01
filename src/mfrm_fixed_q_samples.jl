@@ -68,7 +68,7 @@ end
 function _reject_mfrm_fixed_q_fit(spec::FacetSpec, caller::AbstractString)
     _is_mfrm_fixed_q(spec) && throw(ArgumentError(
         "$caller does not support multidimensional MFRM. " *
-        "Use BayesianMGMFRM.Experimental.fit(spec), then save_fit_cache/load_fit_cache; automatic request caching is unavailable."))
+        "Use BayesianMGMFRM.Models.fit(spec), then save_fit_cache/load_fit_cache; automatic request caching is unavailable."))
     return nothing
 end
 
@@ -240,7 +240,7 @@ function _load_mfrm_fixed_q_samples(path::AbstractString; expected_identity::Abs
     return _restore_mfrm_fixed_q_samples(open(deserialize, path); expected_identity)
 end
 
-# Root type identity is preserved for persistence; fitting uses Experimental.fit.
+# Root type identity is preserved for persistence; fitting uses Models.fit.
 struct MultidimensionalMFRMFit <: AbstractMFRMFit
     record::NamedTuple
 
@@ -253,7 +253,7 @@ end
 
 # Preserve the defining type identity of saved correlated results.
 """
-    BayesianMGMFRM.Experimental.CorrelatedMFRMFit
+    BayesianMGMFRM.Models.CorrelatedMFRMFit
 
 Correlated two-dimensional MFRM result. Use `diagnostics` to assess sampling,
 `direct_posterior_summary` for rho and ability intervals, and
@@ -1005,10 +1005,10 @@ Report a saved fixed-coefficient multidimensional MFRM result, including its
 rating-design audit and reproducibility artifact summary. Use
 `include_full_artifact = true` to embed the full artifact, or `view = :public`
 for reader-facing output. This result uses unit logits, fixed Q
-coefficients and independent abilities unless `Experimental.correlated(spec)`
+coefficients and independent abilities unless `Models.correlated(spec)`
 was selected. Correlated results default to `view = :public` and include rho
 intervals and diagnostics. Estimate it with
-`BayesianMGMFRM.Experimental.fit`. Unsupported analyses are labelled in the report.
+`BayesianMGMFRM.Models.fit`. Unsupported analyses are labelled in the report.
 
 Posterior bounds must be central and strictly inside `(0, 1)`. Prediction uses
 the existing rating rows and a local `seed`; posterior summaries and diagnostics

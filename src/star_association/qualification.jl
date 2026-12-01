@@ -214,21 +214,30 @@ end
 
 function _focal_precision_check(
     res::StarResult,
+    focal_quantity::Symbol,
     rhat_max::Float64,
     ess_min::Float64,
     mean_mcse_max::Float64,
     endpoint_mcse_max::Float64,
 )
-    sub = _extract_substantive_draws(res.model, res.draws)
     branches = [c.id for c in res.model.criteria[2:end]]
-    fnames = ["cor_entity_direct[$b]" for b in branches]
-    ix = [only(findall(==(n), sub.names)) for n in fnames]
-    fmat = sub.draws[:, ix]
+    if focal_quantity === :event_association
+        # Each free phi is sampled directly in root-to-branch order.
+        fnames = ["phi[$b]" for b in branches]
+        fmat = res.draws[:, _layout(res.model).phi]
+        space = :event_association
+    else
+        sub = _extract_substantive_draws(res.model, res.draws)
+        fnames = ["cor_entity_direct[$b]" for b in branches]
+        ix = [only(findall(==(n), sub.names)) for n in fnames]
+        fmat = sub.draws[:, ix]
+        space = :focal_correlation
+    end
     dr = B._candidate_mcmc_diagnostic_rows(
         fmat,
         fnames,
         res.config.chains;
-        parameter_space = :focal_correlation,
+        parameter_space = space,
         split_chains = true,
         rhat_threshold = rhat_max,
         ess_threshold = ess_min,
@@ -237,7 +246,7 @@ function _focal_precision_check(
         fmat,
         fnames,
         res.config.chains;
-        parameter_space = :focal_correlation,
+        parameter_space = space,
         probabilities = (0.025, 0.5, 0.975),
     )
     return map(eachindex(fnames)) do j
@@ -298,12 +307,14 @@ end
 
 """
     qualify(res::StarResult; max_rhat=1.01, min_ess=400.0, min_bfmi=0.3,
-        mean_mcse_max=0.01, endpoint_mcse_max=0.02, check_transformed=true, chunk_size=512)
+        focal_quantity=:entity_correlation, mean_mcse_max=0.01, endpoint_mcse_max=0.02,
+        check_transformed=true, chunk_size=512)
 
 Check raw and transformed coordinates, complete retained sampler telemetry, and
 mean/95% interval-endpoint MCSE for the named finite-entity root/branch correlations
-`cor_entity_direct[criterion]`. These focal gates do not cover every population
-correlation, residual-association parameter, contrast, rank or event probability.
+`cor_entity_direct[criterion]`. Select `focal_quantity=:event_association` to
+assess the estimated `phi[criterion]` coefficients instead. Set MCSE tolerances
+in units of the chosen quantity. Whole-fit checks apply to both choices.
 Inspect their own summaries/MCSE for the application. Numerical qualification
 is not scientific model acceptance.
 
@@ -316,6 +327,7 @@ can pass. Missing or misaligned retained telemetry also fails qualification.
 """
 function qualify(
     res::StarResult;
+    focal_quantity::Symbol = :entity_correlation,
     max_rhat::Union{Nothing,Real} = nothing,
     min_ess::Union{Nothing,Real} = nothing,
     min_bfmi::Union{Nothing,Real} = nothing,
@@ -337,6 +349,10 @@ function qualify(
     mm_m = _qualification_control(mean_mcse_max, nothing, 0.01, :mean_mcse_max, nothing)
     em_m = _qualification_control(endpoint_mcse_max, nothing, 0.02, :endpoint_mcse_max, nothing)
     chunk_size >= 16 || throw(ArgumentError("chunk_size >= 16 required"))
+    focal_quantity in (:entity_correlation, :event_association) ||
+        throw(ArgumentError("choose :entity_correlation or :event_association"))
+    focal_quantity === :event_association && !res.model.spec.include_phi &&
+        throw(ArgumentError("the model fixes the event association at zero"))
     _verify_result(res)
     rrows = B._candidate_mcmc_diagnostic_rows(
         res.draws,
@@ -352,7 +368,7 @@ function qualify(
     transsum = check_transformed ? _stream_transformed_diagnostics(res, rh_m, es_m, chunk_size) : nothing
     s_rows = _sampler_chain_rows(res.config, res.warmup_stats, res.retained_stats, res.provenance)
     w_rows = _warmup_chain_rows(res.config, res.warmup_stats)
-    focal = _focal_precision_check(res, rh_m, es_m, mm_m, em_m)
+    focal = _focal_precision_check(res, focal_quantity, rh_m, es_m, mm_m, em_m)
     telemetry_complete = _qualification_telemetry_complete(res)
     s_pass = telemetry_complete && res.config.chains >= 2 && all(
         x -> x.retained_divergences == 0 &&
@@ -370,7 +386,9 @@ function qualify(
         :qualify,
         (;
             numerically_qualified = whole && f_pass,
-            qualification_scope = :whole_fit_and_named_focal_correlations,
+            qualification_scope = focal_quantity === :event_association ?
+                :whole_fit_and_event_associations : :whole_fit_and_named_focal_correlations,
+            focal_quantity,
             focal_precision_qualification = f_pass ? :passed : :failed,
             focal_parameters = getproperty.(focal, :parameter),
             focal_probabilities = (0.025, 0.975),

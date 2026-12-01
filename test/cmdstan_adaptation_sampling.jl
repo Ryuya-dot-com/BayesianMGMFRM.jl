@@ -13,7 +13,7 @@ function run_checks(directory)
         score=:score,category_levels=0:2)
     spec=mfrm_spec(data;family=:mgmfrm,dimensions=2,q_matrix=Bool[1 0;1 0;0 1;0 1],
         thresholds=:partial_credit)
-    prior=B.Experimental.GeneralizedPrior(person_sd=1.3,item_sd=.7)
+    prior=B.Models.GeneralizedPrior(person_sd=1.3,item_sd=.7)
     target=B._mgmfrm_guarded_local_fit_logdensity(spec;prior=B._source_fixture_prior(prior))
     initial=[.03sin(i) for i in eachindex(B.initial_params(target))]
     # Compile once afresh for the sampler-level pairs. Every call verifies the
@@ -65,7 +65,7 @@ function run_checks(directory)
     @testset "Native CmdStan public fit recording and cache linkage" begin
         options=(;prior,init=initial,backend=:cmdstan,seed=924303,ndraws=8,warmup=200,
             chains=2,max_depth=3,metric=:diagonal,init_jitter=.1,step_size=.03)
-        plain=B.Experimental.fit(spec;options...,cmdstan_cache_dir=joinpath(directory,"plain-build"))
+        plain=B.Models.fit(spec;options...,cmdstan_cache_dir=joinpath(directory,"plain-build"))
         destination=joinpath(directory,"public-recorded")
         observed=A.fit_recorded(destination,spec;options...)
         @test isequal(plain.draws,observed.draws)

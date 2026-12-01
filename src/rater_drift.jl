@@ -1,5 +1,5 @@
 """
-    BayesianMGMFRM.Experimental.RaterDrift
+    BayesianMGMFRM.Models.RaterDrift
 
 scalar RW1/static fitting and descriptive comparison. Use `model`,
 `design_review`, `prepare`, `fit`, `load_fit`, `summarize`, `load_report`, `report`,
@@ -16,6 +16,7 @@ const SAVED_SCHEMA = "bayesianmgmfrm.rw1_saved_report.v1"
 const PRODUCERS = ("334a179bbb768791c3aece65d80a0136a19749e6ab1f6278cab599260259b710",
     "8540f49481bb198e558a17b8999fec3ad486dc187e49ec5d9c9b1cacad8a6747")
 const TARGET_SOURCE = "8e25d5f825bab8ed378ba77ff531443002e2f2f0807b32256f48417c581bf5d7"
+const TARGET_BEFORE_ROW_REUSE = "c465bf2709866edcb6168232eebd5197eb34c8bdf69fa0a04a39b476c6a0c604"
 _digest(x) = bytes2hex(sha256(x))
 _require(x, message) = x === true || throw(ArgumentError(message))
 _finite(x) = x isa Real && !(x isa Bool) && isfinite(x)
@@ -160,14 +161,16 @@ function _check_source(x)
     package_report=current_report || previous_report
     target_hash=RaterDriftRecords.digest(joinpath(@__DIR__,"rater_drift","target.jl"))
     producer_ok=if current_report
-        # The retained pair differs only in the owner of Normal/cdf, not its target or report.
+        # Retain the exact producer pairs for computed reports from earlier releases.
         (x.adapter_sha256,x.context.target_sha256) in (
             (RaterDriftRecords.digest(joinpath(@__DIR__,"rater_drift","bridge.jl")),target_hash),
+            ("5c14a32ff25f894e58b15818f4ce57d1a6734f341c38516156c07c9de3577089",
+             TARGET_BEFORE_ROW_REUSE),
             ("307a3450358926c4cfffcde4e55a6b9cd46c7726ccc599252af47a318e115159",
-             "c465bf2709866edcb6168232eebd5197eb34c8bdf69fa0a04a39b476c6a0c604"))
+             TARGET_BEFORE_ROW_REUSE))
     elseif previous_report
         x.adapter_sha256=="248032272f342366f79f371be61ffa423574b5118cf77843346d67607a3fffb9" &&
-            x.context.target_sha256==target_hash
+            x.context.target_sha256==TARGET_BEFORE_ROW_REUSE
     else
         x.schema==SOURCE_SCHEMA && x.adapter_sha256 in PRODUCERS && x.context.target_sha256==TARGET_SOURCE
     end

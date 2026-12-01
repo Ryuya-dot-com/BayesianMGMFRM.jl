@@ -64,6 +64,23 @@ using BayesianMGMFRM, Test, Statistics
     free=only(r for r in b.common_parameters if r.level==4)
     @test free.displacement.posterior_sd==free.receiving.posterior_sd && ismissing(free.displacement.se)
     @test free.displacement.upper≈free.receiving.upper-.5
+    roster = (id=1:9,group=repeat([:left,:reference,:right],inner=3))
+    pop = (roster=roster,person=:id,group=:group,reference=:reference,equal_sd=true,
+        coefficient_prior=BayesianMGMFRM.Distributions.Normal(),
+        sd_prior=BayesianMGMFRM.Distributions.LogNormal(0,.5))
+    grouped = mfrm_spec(tbl;opts...,population=pop,fixed_calibration=fixed,
+        prior_sd=(facets=(recording=.7,),step=0.))
+    grouped_fit = fit(grouped;method=:nuts,chains=2,warmup=25,ndraws=20,seed=924)
+    linked = anchor_linking_summary(tbl,grouped_fit;block=:recording,reference=refs,interval=.8)
+    @test linked.panel.status === :group_contrasts && ismissing(linked.panel.summary)
+    @test [r.group for r in linked.panel.contrasts] == [:left,:right]
+    for row in linked.panel.contrasts
+        c = contrast(grouped_fit;group=row.group,reference=:reference,level=.8)
+        @test linked.qualified == c.source_qualified
+        @test row.summary.estimate ≈ c.estimate
+        @test row.summary.lower ≈ c.lower && row.summary.upper ≈ c.upper
+        @test row.summary.posterior_sd > 0 && hasproperty(row.summary,:lower_mcse)
+    end
     # The two panels can reuse the same person label without gaining a bridge.
     g=BayesianMGMFRM._wave_link_graph([1,2],["a","b"],[1,2],["b","c"])
     @test g.combined_components==3 && g.shared_levels==1

@@ -71,7 +71,7 @@ end
 
 Compare saved prior variants without fitting. `fits` contains `id => fit` pairs;
 declare every planned ID, including failures and missing fits. The default
-`vary=:loading_sd` requires `Experimental.NormalizedMGMFRMFit` with identical
+`vary=:loading_sd` requires `Models.NormalizedMGMFRMFit` with identical
 data/specification and prior, except `log_discrimination_sd`.
 Opt-in `vary=:mean_profile` requires independent D1 item-step PCM fits with
 fixed-one item slopes/rater consistency and exchangeable `MeanProfilePrior`.

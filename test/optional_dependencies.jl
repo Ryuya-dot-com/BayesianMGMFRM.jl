@@ -23,7 +23,7 @@ end
 
 # The payloads below are artificial parser fixtures, not new posterior evidence.
 function rw1_provenance_checks(saved_path)
-    D=B.Experimental.RaterDrift
+    D=B.Models.RaterDrift
     @testset "RW1 retained and optional-dependency producer pairs" begin
         original=JSON3.read(read(saved_path,String),Dict{String,Any})
         @test original["adapter_sha256"]=="307a3450358926c4cfffcde4e55a6b9cd46c7726ccc599252af47a318e115159"

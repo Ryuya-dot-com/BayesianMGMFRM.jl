@@ -144,14 +144,14 @@ function _release_gate_manifest_rows(scope)
                 row.q_matrix_policy === :fixed_coefficients &&
                 !row.anchors_allowed && !row.validation_bias_terms_allowed,
                 surfaces)),
-        (target = :scalar_gmfrm_experimental_public,
-            expected = :experimental_public_guarded_fit,
+        (target = :scalar_gmfrm_supported,
+            expected = :supported_public_fit,
             observed = any(row -> row.surface === :scalar_gmfrm_guarded_experimental &&
-                row.public_fit && row.experimental_public &&
-                row.entrypoint == _EXPERIMENTAL_CANONICAL_ENTRYPOINT &&
+                row.public_fit && !row.experimental_public &&
+                row.entrypoint == "BayesianMGMFRM.fit(spec)" &&
                 row.legacy_entrypoint == _EXPERIMENTAL_LEGACY_ENTRYPOINT &&
                 row.claim_scope === :guarded_scalar_rater_consistency_only &&
-                row.threshold_regimes == (:partial_credit,) &&
+                row.threshold_regimes == (:partial_credit, :rating_scale) &&
                 row.spec_discrimination == (:rater,) &&
                 !row.anchors_allowed && !row.validation_bias_terms_allowed,
                 surfaces)),
@@ -169,9 +169,9 @@ function _release_gate_manifest_rows(scope)
                 !row.anchors_allowed && !row.validation_bias_terms_allowed,
                 surfaces)),
         (target = :scalar_gmfrm_fail_closed_option_contract,
-            expected = :partial_credit_rater_no_implicit_variant,
+            expected = :rater_or_shared_steps_explicit_threshold_regime,
             observed = gmfrm_guarded_surface.threshold_regimes ==
-                (:partial_credit,) &&
+                (:partial_credit, :rating_scale) &&
                 gmfrm_guarded_surface.spec_discrimination == (:rater,)),
         (target = :fixed_q_mgmfrm_fail_closed_option_contract,
             expected = :partial_credit_generic_none_no_implicit_variant,
@@ -362,9 +362,8 @@ Check that required package-facing documents exist and that the machine-readable
 release-scope manifest represents the current support policy. Exact prose is
 intentionally not a release contract: Documenter, public examples, and the
 public-language checks cover the reader-facing surface without pinning sentences.
-The structured gate expects minimal MFRM/RSM/PCM to remain `supported`, the
-scalar rater-consistency GMFRM and fixed-Q confirmatory MGMFRM paths to remain
-`experimental_public`, and broad generalized fitting, DFF model effects,
+The structured gate expects minimal MFRM/RSM/PCM and scalar rater-consistency
+GMFRM to be supported, fixed-Q confirmatory MGMFRM to be `experimental_public`, and broad generalized fitting, DFF model effects,
 model-weight claims, sparse-superiority claims, and post-v0.2.0
 external-validation claims to remain blocked.
 

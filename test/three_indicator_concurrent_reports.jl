@@ -2,7 +2,7 @@ module ThreeIndicatorConcurrentReportChecks
 using BayesianMGMFRM, Test, JSON3, SHA
 using BayesianMGMFRM.GlassBox
 const B=BayesianMGMFRM
-const T=B.Experimental.ThreeIndicator
+const T=B.Models.ThreeIndicator
 const C=T.Concurrent
 const R=T.ConcurrentReports
 import ..ThreeIndicatorConcurrentChecks as F

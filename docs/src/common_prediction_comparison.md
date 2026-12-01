@@ -7,8 +7,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 **These are separate recipes, not a single script.** Begin with saved-fit
 comparison if you have compatible fits and persistent rating IDs. K-fold recipes
@@ -173,22 +172,20 @@ and whole-fit warnings together; a computed score does not qualify a comparison.
 
 Each row retains sampling warnings, criterion warnings, problem rating IDs,
 retained-draw counts, model information and saved-sample hashes where supported.
-Warned models are not dropped from the comparison roster. Even
-`status=:descriptive` does not establish scientific acceptance. Comparison MCMC
+The comparison retains models with warnings. Read `status=:descriptive` as a summary of the supplied fits. Comparison MCMC
 MCSE and crossed-cluster adjustment are not computed. Standard PSIS adjusts
 importance ESS using chain efficiency; raw and Hill approximations do not. Predictive fit does not establish construct validity or interval coverage.
 
 Schemas are `bayesianmgmfrm.prediction_comparison.v1`,
 `bayesianmgmfrm.prediction_observations.v1` and
 `bayesianmgmfrm.prediction_criteria.v1`. Re-extract earlier `.prototype.v1`
-bundles from their saved fits with the candidate API. Existing `compare_models`,
-`sensitivity_comparison`, fit-cache formats and root exports retain their
-interfaces. Call candidate operations with the `BayesianMGMFRM.` prefix; their
-final acceptance remains open.
+bundles from their saved fits. Call the comparison operations on this page with
+the `BayesianMGMFRM.` prefix. Existing `compare_models`, `sensitivity_comparison`
+and fit-cache formats retain their interfaces.
 
 The available checks cover analytic scores, synthetic draws, persistence,
 invalid-input rejection and compatibility. They do not establish model-selection
-accuracy, empirical recommendations, study-design guarantees or release completion.
+accuracy or the suitability of a particular study design.
 
 ```@raw html
 <a id="MGMFRMと固定係数の多次元MFRMのレポート"></a>
@@ -203,11 +200,11 @@ summaries and persistence routes are retained.
 
 | Result type | Model |
 | --- | --- |
-| `Experimental.NormalizedMGMFRMFit` | Normalized prior; identity population ability correlation. |
-| `Experimental.CorrelatedMGMFRMFit` | Two-dimensional correlated MGMFRM. |
+| `Models.NormalizedMGMFRMFit` | Normalized prior; identity population ability correlation. |
+| `Models.CorrelatedMGMFRMFit` | Two-dimensional correlated MGMFRM. |
 | `MultidimensionalMFRMFit` | Independent multidimensional MFRM with fixed Q coefficients and unit logits, using canonical records. |
-| `Experimental.CorrelatedMFRMFit` | The correlated two-dimensional fixed-coefficient model. |
-| `Experimental.ExchangeableMFRMFit` | Exchangeable rater prior with independent or admitted two-dimensional correlated abilities. |
+| `Models.CorrelatedMFRMFit` | The correlated two-dimensional fixed-coefficient model. |
+| `Models.ExchangeableMFRMFit` | Exchangeable rater prior with independent or admitted two-dimensional correlated abilities. |
 
 Fixed versus estimated coefficients, D/Q, covariance and rater priors remain
 separate model choices. Reports preserve their respective model, prior and
@@ -240,8 +237,7 @@ Their `rows` contain total ELPD, approximate SE, draw counts and warnings;
 problem near the end of the full observation table remains visible in a preview.
 Markdown truncates previews to the requested row count; JSON and tables retain
 all rows. LOO settings are `loo_threshold=0.7`, `loo_tail_fraction=0.2` and
-`loo_min_tail_draws=5`. Report LOO is unsmoothed. Changing a warning threshold
-does not improve precision or establish scientific acceptance.
+`loo_min_tail_draws=5`. Report LOO is unsmoothed. Changing a warning threshold changes which rows are flagged. The estimate and its precision stay the same.
 
 Use `posterior_mcse(fit)` for parameter-summary MCMC error. Normalized/correlated
 MGMFRM reports also contain `direct_posterior.mcse_rows`; that table was not added
@@ -311,7 +307,7 @@ Preparation/scoring themselves perform no fitting and need no full-data posterio
 For GMFRM, MGMFRM, normalized MGMFRM, fixed-Q multidimensional MFRM and their
 admitted correlated/exchangeable-prior routes, explicitly supply the corresponding
 model and prior, then use
-`Experimental.fit(request.model; prior=request.prior, ...)`.
+`Models.fit(request.model; prior=request.prior, ...)`.
 Existing dimension, Q, prior and backend restrictions apply. The example's
 iteration counts do not guarantee precision.
 
@@ -363,7 +359,7 @@ using BayesianMGMFRM
 using BayesianMGMFRM.GlassBox
 using BayesianMGMFRM.Legacy
 const B = BayesianMGMFRM
-const E = B.Experimental
+const E = B.Models
 
 # Supply your observed data, persistent rating_ids, prespecified split and prior.
 # Use an exchangeable NormalizedMGMFRMPrior with explicit study-specific SDs.
@@ -449,7 +445,7 @@ below illustrate the arguments and are not calibrated defaults.
 using BayesianMGMFRM
 using BayesianMGMFRM.GlassBox
 using BayesianMGMFRM.Legacy
-const E = BayesianMGMFRM.Experimental
+const E = BayesianMGMFRM.Models
 include("examples/matched_dimension_refit_plans.jl")
 
 prior = E.NormalizedMGMFRMPrior(prior_model=:exchangeable,
@@ -537,7 +533,7 @@ chains and draws are used.
 
 | State | Aggregation/comparison behavior |
 | --- | --- |
-| All folds present, no diagnostic warning | Return complete ELPD and baseline differences; scientific acceptance remains separate. |
+| All folds present, no diagnostic warning | Return complete ELPD and differences from the baseline for the specified prediction task. |
 | All folds present, diagnostic warnings | Retain those folds/models and descriptive values; the comparison is warning-bearing. |
 | Result not received | Fold is `:missing`; total ELPD is `missing`, with available rating scores retained for inspection. |
 | Declared execution failure | `failures=[fold_id=>"failure reason"]` records `:failed`, distinct from missing. |
@@ -1108,4 +1104,4 @@ Unknown/duplicate/missing model keys, misplaced identity options or failed
 requested sections stop before any report is written. Completed reports retain
 warnings: `require_complete=true` checks execution, not inferential adequacy.
 The function remains an example composed of existing public operations, with no
-automatic refitting, retries, model winner or new scientific acceptance.
+automatic refitting, retries or model selection.

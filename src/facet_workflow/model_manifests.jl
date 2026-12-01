@@ -19,7 +19,7 @@ end
 function _public_model_availability(spec::FacetSpec)
     _is_mfrm_fixed_q(spec) && return (;
         stability = :experimental, fit_available = true,
-        entrypoint = "BayesianMGMFRM.Experimental.fit(spec)",
+        entrypoint = "BayesianMGMFRM.Models.fit(spec)",
         claim_scope = :fixed_coefficient_multidimensional_mfrm)
     spec.estimation_status === :fit_supported && return (;
         stability = :stable,
@@ -28,9 +28,10 @@ function _public_model_availability(spec::FacetSpec)
         claim_scope = :minimal_mfrm_rsm_pcm,
     )
     _experimental_generalized_fit_supported(spec) && return (;
-        stability = :experimental,
+        stability = spec.family === :gmfrm ? :stable : _explicit_mgmfrm_regime(spec, 2).status,
         fit_available = true,
-        entrypoint = "BayesianMGMFRM.Experimental.fit(spec)",
+        entrypoint = spec.family === :gmfrm ? "BayesianMGMFRM.fit(spec)" :
+            "BayesianMGMFRM.Models.fit(spec)",
         claim_scope = spec.family === :gmfrm ?
             :scalar_rater_consistency_only : :fixed_q_confirmatory_only,
     )

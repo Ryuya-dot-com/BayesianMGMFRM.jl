@@ -106,6 +106,11 @@ A shared shift of the anchors would also shift the recovered panel mean.
 
 ### Link panels through a subset mean
 
+Julia MMLE supports a panel comparison defined by the equal-weight mean or sum
+of named common items, with shared category steps and a population SD supplied
+as fixed values. The reference panel's mean defines zero on this scale.
+Choose the reference items before interpreting the receiving-panel difference.
+
 Suppose recordings `"a"` and `"b"` have preliminary locations 0.4 and 1.1
 logits. If their **equal-weight mean** of 0.75 is a defensible reference,
 allow their individual locations to change in the receiving panel.
@@ -118,6 +123,17 @@ group_fit = fit(linked; method=:mmle, estimate_mean=true, population_sd=1.0)
 group_result = design_summary(group_fit)
 (group_result.population_mean, group_result.population_mean_se,
  group_result.fixed_calibration.dimensions, facet_summary(group_fit))
+```
+
+Inspect `qualify(group_fit)` before interpreting the result. To preserve the
+reference IDs, constraints, numerical warnings and conditional uncertainty,
+save both the fitted object and a portable computed report.
+
+```julia
+save_fit("subset-mean.jls", group_fit)
+receipt = save_report("subset-mean.json", group_fit; return_receipt=true)
+saved = load_report(receipt.path; expected_sha256=receipt.sha256)
+saved.summary.population_mean, saved.summary.population_mean_se
 ```
 
 The two estimated locations must average 0.75. Each member has a standard
@@ -134,6 +150,97 @@ on a facet, and fixed individual locations can be supplied alongside groups.
 Consistent redundant equations count once toward the rank. The design
 summary gives the independent constraint count and remaining facet degrees
 of freedom. Each level has equal weight regardless of its observation count.
+
+In the worked 30-recording accentedness comparison, the receiving sample
+contained 20 listeners and 240 ratings. Fixing the preliminary mean of six
+designated recordings gave a receiving-panel mean of +0.71179 logits
+(conditional SE 0.24309). Using the mean of all 30 recordings gave +0.41299
+(SE 0.24036). Both reproduced the same fitted probabilities. Independent TAM
+and ConQuest solutions agreed with the panel estimates within 0.000025 logits,
+and the observed-information calculation reproduced the original-scale
+covariances. The ConQuest saved convergence flag was false, so its agreement
+is a numerical comparison accompanied by that diagnostic limitation.
+
+The six designated recordings came from one speaker. The 0.29881-logit change
+between references shows how the assumed stable average affects the comparison.
+Intervals condition on the supplied mean, steps and population SD. When these
+come from a preliminary estimate, its sampling uncertainty is omitted by this
+fixed-reference calculation. The separately supported
+[joint-covariance transfer](equating-and-populations.md#four-equating-modes)
+addresses estimated calibration under its own assumptions.
+
+#### Transfer an independently estimated reference mean
+
+When the preliminary estimate comes from a different sample, pass its qualified
+MMLE fit and the selected item IDs. Both panels use one item facet, a free mean,
+a common fixed population SD, the same fixed category steps and one item location
+constraint. Item IDs must refer to the same recordings in both panels. Use the
+same declared category levels, including unobserved categories.
+
+```julia
+ids = ["a", "b"]
+reference = anchor_linking_summary(source_fit; block=:recording, levels=ids)
+receiver = mfrm_spec(wave2; setup..., prior=:none,
+    fixed_calibration=reference.fixed_calibration)
+receiving_fit = fit(receiver; method=:mmle, estimate_mean=true,
+    population_sd=reference.population_sd)
+comparison = anchor_linking_summary(source_fit, receiving_fit;
+    block=:recording, levels=ids, independent_panels=true)
+comparison.panel.conditional   # receiving minus source mean, receiving-only SE
+comparison.panel.summary       # same difference, SE and interval from both panels
+receipt = save_report("independent-subset.json", comparison; return_receipt=true)
+saved = load_report(receipt.path; expected_sha256=receipt.sha256)
+```
+
+The report subtracts the receiving subset location from its source counterpart
+after expressing each relative to its panel population mean. Its variance adds
+the two independent variances of those subset locations. Each uses the full
+item and population-mean covariance, including covariance among selected items.
+The result assumes an invariant average difficulty and independent samples.
+Shared respondents or jointly estimated category steps require a different
+covariance calculation.
+
+#### Simulation evidence for the fixed-reference interval
+
+A study with 20 conditions and 1,000 independent datasets per condition compared
+2-, 6- and 12-item reference means on the same ratings. It used 12 items,
+normally distributed abilities, unit slopes and known shared category steps.
+The 12 correctly specified conditions varied people (20, 60, 200), ratings per
+person (3, 12) and categories (3, 9). Among numerically qualified fits, coverage
+of the nominal 95% Wald interval ranged from 93.1% to 96.5%. At 95% coverage,
+1,000 replications give a Monte Carlo standard error of 0.69 percentage points;
+these results do not guarantee exact coverage in every finite design.
+
+With 20 people and three ratings each, qualification was 79.1% with three
+categories and 95.0% with nine; it was 100% in the other ten standard conditions.
+All 60,000 receiving fits returned, and 59,223 passed the numerical gates.
+Boundary estimates and singular information accounted for the 777 failures,
+which remained in the original denominators.
+
+The stress conditions used 60 receiving people, six ratings each and five
+categories. Their results show why the supplied reference and population scale
+must match the intended comparison:
+
+| Assumption or input | Coverage of the generating population difference |
+| --- | --- |
+| True population SD 1.5, fitted SD fixed at 1 | 85.3–90.4%, despite every fit qualifying |
+| Reference estimated from an independent sample of 30, then treated as fixed | 73.3–73.8% |
+| Same sample of 30, with its reference-mean variance added | 93.9–95.0% |
+| Reference estimated from 200: fixed / variance added | 90.7–92.6% / 94.5–95.8% |
+
+The two-fit `anchor_linking_summary` implements the variance addition evaluated
+in this comparison. The receiving fit alone conditions on its supplied reference.
+Steps and population SD stayed fixed in both panels. If all items became
+0.3 logits harder, all three references biased the estimated population
+difference by approximately −0.3 logits. Increasing the reference from two
+to twelve items did not remove this common movement.
+
+The study used 101 quadrature nodes, increased to 201 for twelve ratings on a
+nine-category scale after a pilot accuracy check. Check stability of both the
+mean and its SE as `quad_points` increases: optimizer qualification alone does
+not establish numerical integration accuracy.
+
+#### Bayesian fitting under the same constraint
 
 For a Bayesian fit set `prior_sd=(person=1., facets=(recording=1.,), step=0.)`
 and `intercept=Normal(0,1)` on the same specification. On a grouped facet
@@ -181,8 +288,10 @@ Select independent coordinates. Within each step owner, omit at least one
 transition so the centered constraint can determine the remaining step mean.
 Preserve the source scale or transform its means and covariance together.
 
-For Bayesian transfer, supply a Gaussian approximation to the **preliminary
-posterior**, then use only the receiving observations. For the small example,
+For Bayesian transfer, `anchor_linking_summary(first_bayesian_fit; coordinates=mapping)`
+extracts the posterior means and full covariance from a qualified scalar MRCML
+source. Supply that Gaussian approximation to the **preliminary posterior** and
+fit only the independent receiving observations. For the small example,
 `mfrm_spec(wave2; linked..., prior_sd=(person=1.0, facets=(recording=0.0,), step=0.0),
 intercept=Normal(0,1))` uses the external covariance for the transferred
 coordinates and a separate prior on the receiving panel mean. The zero SDs
@@ -491,6 +600,8 @@ item_values = Dict(c.level => c.estimate for c in transfer.coordinates if c.bloc
 link = anchor_linking_summary(preliminary_ratings, m_linked;
     block=:item, person=:id, reference=item_values, interval=0.95)
 link.panel.contrasts
+difference = contrast(m_linked; group="second", reference="first", interval=.95)
+(difference.estimate, difference.conditional_se, difference.se, difference.lower, difference.upper)
 ```
 
 For each group versus the named reference, `conditional` gives the Wald
@@ -498,12 +609,21 @@ interval with anchors fixed. `summary` gives the interval after adding the
 first-order contribution of their joint sampling covariance. The point estimate
 is identical. Read the contrast at the same covariate values in both groups.
 The calculation allows all free receiving coefficients and group SDs to vary
-with the anchors. SEs reported for covariate slopes and group SDs, and plug-in
-plausible values, still condition on the supplied calibration. If the receiving
+with the anchors. For any two groups, `contrast` uses their joint receiving
+covariance and the difference of their sensitivities to the same anchors.
+`se_type=:sandwich` uses a person-cluster sandwich for the receiving variance;
+the independent source contribution is the same. A fitted reference intercept,
+covariate slopes, group SDs, and plug-in
+plausible values retain conditional uncertainty. If the receiving
 information fails qualification, the propagated SE is missing. Independence
 requires disjoint sampling units across the calibration and receiving stages.
 The intervals assume stable linking parameters. A systematic change in the
 meaning or severity of an anchor requires a separate analysis.
+
+In older grouped MMLE reports with transferred calibration and an estimated
+reference intercept, check the terms in `calibration.contrasts`. A term of
+`intercept` there indicates a mislabeled group difference. Refit from the
+original inputs before using those intervals.
 
 For a Bayesian analysis, declare independent Normal priors for the mean
 coefficients and LogNormal priors for the group SDs. Pass the resulting target

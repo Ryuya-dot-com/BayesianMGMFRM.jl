@@ -1938,6 +1938,7 @@ function design(t::MRCMLTarget)
         n_observations = length(t.person),
         n_persons = length(t.people),
         n_patterns = t.operator.n_patterns,
+        observations_per_pattern = t.operator.n_obs / t.operator.n_patterns,
         n_facets = length(t.facets) + 1,
         facets = map(t.facets) do b
             common = (;name=b.name, column=b.column, levels=deepcopy(b.levels),
@@ -1986,15 +1987,21 @@ function design(t::MRCMLTarget)
 end
 
 function contract(t::MRCMLTarget)
-    is_supported_1d = get(t.spec_record, :source, :custom_mrcml_spec) === :structured_mfrm_spec &&
+    simple = get(t.spec_record, :source, :custom_mrcml_spec) === :structured_mfrm_spec &&
         !get(t.spec_record, :has_interactions, false) &&
         !get(t.spec_record, :has_lltm, false) &&
-        isempty(get(t.spec_record, :random_effects, ())) &&
-        !hasproperty(t.spec_record, :population) &&
-        !hasproperty(t.spec_record, :calibration)
+        isempty(get(t.spec_record, :random_effects, ()))
+    grouped = hasproperty(t.spec_record,:population)
+    transferred = hasproperty(t.spec_record,:calibration)
+    common_steps = t.step_owner_spec === :global && length(t.facets) == 1 && simple
+    operation_tiers = (;
+        (grouped ? (;plausible_values=common_steps ? :supported : :experimental) : (;))...,
+        (transferred ? (;gaussian_calibration_transfer=common_steps ? :supported : :experimental) : (;))...)
+    is_supported_1d = simple && !grouped && !transferred
     return (;
         schema = "bayesianmgmfrm.mrcml_contract.v1",
         status = is_supported_1d ? :supported : :experimental_fitted_workflow,
+        (isempty(operation_tiers) ? (;) : (;operation_tiers))...,
         family = :mrcml_linear_logit_1d,
         dimensions = 1,
         multiplier = 1,

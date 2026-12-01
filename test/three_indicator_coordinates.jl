@@ -5,7 +5,7 @@ using BayesianMGMFRM.Legacy
 import ..ThreeIndicatorConcurrentChecks as Fixtures
 import ..ThreeIndicatorConcurrentWorkflowChecks as Existing
 const B=BayesianMGMFRM
-const T=B.Experimental.ThreeIndicator;const C=T.Concurrent;const F=T.ConcurrentWorkflow
+const T=B.Models.ThreeIndicator;const C=T.Concurrent;const F=T.ConcurrentWorkflow
 const K=T.ConcurrentCoordinates
 function setup()
     t=Existing.target();q=initial_params(t)+.075sin.(.17*(1:t.size))

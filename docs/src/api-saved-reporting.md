@@ -71,7 +71,7 @@ entry points above to select their appropriate implementations.
 
 ## [Read a saved three-outcome analysis](@id three-outcome-saved-reports)
 
-Use `Experimental.ThreeIndicator` when you already have a supported computed
+Use `Models.ThreeIndicator` when you already have a supported computed
 report for accentedness, comprehension difficulty and transcription error.
 This interface reads results from the no-state observation model. Fitting,
 new posterior contrasts and changing the prior, panel or interval level are
@@ -217,9 +217,9 @@ model/backend/environment combination.
 | JSON reports produced on 1.12.5, read on 1.10.8 | Eight earlier actual-fit bundles and separately checked slope/profile reports preserve their computed values and warnings. | No fitted object, posterior chain, new interval or new analysis is reconstructed. Older text remains older text. |
 | Native cache from 1.12.5, read on 1.10.8 | The attempted downgrade was refused by native deserialization. | This reconstruction route is unsupported. Use the original Julia environment or an exported report. |
 | Same Julia version, different dependencies or launch options | One native-cache refusal was resolved by restoring the original dependencies. In a separate check with unchanged source and input, `-O0` changed the last bits of R-hat, while `-O2` reproduced the saved values. | Preserve the original launch options as well as the manifest. This finding does not make `-O2` a universal repair; retain unresolved mismatches and integrity checks. |
-| Julia 1.12.6/macOS, `20261110-scalar-explanatory` local successor | Scalar owner regressions/estimated severity SD: independent dense Julia/AD and finite native-Stan checks, two small four-chain fits under different SD priors, native/portable reopening and posterior/PPC plots. | One artificial 48-speaker/10-rater example. This is not SBC, general calibration, a Stan posterior comparison, a cold install, new-owner prediction or qualification on every supported Julia/OS. Prior producer evidence retains its original scope. |
+| Julia 1.12.6/macOS, `20261110-scalar-explanatory` snapshot | Scalar owner regressions/estimated severity SD: independent dense Julia/AD and finite native-Stan checks, two small four-chain fits under different SD priors, native/portable reopening and posterior/PPC plots. | One artificial 48-speaker/10-rater example. This is not SBC, general calibration, a Stan posterior comparison, a cold install, new-owner prediction or qualification on every supported Julia/OS. Prior producer evidence retains its original scope. |
 | Julia 1.12.6/macOS, `20261109-visualization` distribution | Extracted-source installation, saved scalar report/figure reading, optional Concurrent figure rendering, fresh report reopening and the 38-page manual passed scoped checks. | A populated dependency depot was reused; this is not a cold install, new MCMC or a check of every model. The documentation successor preserves numerical code and saved assets; its changed documentation has a separate build. |
-| Windows, Linux or another machine | No complete current-source fitting/persistence acceptance is established here. | Unverified, not demonstrated broken. A CI configuration or a local Mac check is not execution evidence for another platform. |
+| Windows, Linux or another machine | The checks above cover specific Julia versions and macOS environments. | To use a native fit on another platform, verify that it opens and reproduces the saved summaries there. |
 
 These are engineering boundaries. The separate [scientific scope](scope.md)
 still excludes general calibration, a recommended normalized-prior default and

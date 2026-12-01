@@ -8,7 +8,7 @@ its named profile/association report. No fitting, predictive or conditional RNG.
 The output must not already exist. All saved limitations remain in the report.
 """
 function ordinal_association_saved(sample_path, output_path)
-    A=BayesianMGMFRM.Experimental.JointRatings.OrdinalAssociation
+    A=BayesianMGMFRM.Models.JointRatings.OrdinalAssociation
     sample=A.load_result(sample_path)
     report=A.report(sample;interval=.95)
     A.save_report(output_path,report)

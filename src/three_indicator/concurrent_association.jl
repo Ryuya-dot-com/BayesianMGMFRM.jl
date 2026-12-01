@@ -30,10 +30,15 @@ function association_point(t,q)
 end
 association_prior(t,ell)=-log(t.log_sd)-log(2pi)/2-(ell/t.log_sd)^2/2
 function association_rows(t,q,z,ell)
-    a=zeros(9);b=zeros(9);base=t.base;d=base.data
-    n->begin
-        logits!(a,base,z,n,1);logits!(b,base,z,n,2)
-        Plackett.cell(a,b,d.y[n,1],d.y[n,2],ell)
+    base = t.base
+    d = base.data
+    a, b = zeros(d.K[1]), zeros(d.K[2])
+    workspace = Plackett.CellWorkspace(length(a), length(b))
+    return n -> begin
+        predictor_a = logits!(a, base, z, n, 1)
+        predictor_b = logits!(b, base, z, n, 2)
+        cell = Plackett.cell(a, b, d.y[n,1], d.y[n,2], ell, workspace)
+        (; cell..., predictors=(predictor_a, predictor_b))
     end
 end
 function pointwise(t::AssociationTarget,q)

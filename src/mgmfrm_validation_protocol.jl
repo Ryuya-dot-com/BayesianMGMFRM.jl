@@ -371,7 +371,7 @@ function mgmfrm_validation_protocol()
             parameter_space = :raw_unconstrained_coordinates,
             jacobian_policy = :none_raw_coordinate_density,
             constructor =
-                "BayesianMGMFRM.Experimental.GeneralizedPrior",
+                "BayesianMGMFRM.Models.GeneralizedPrior",
             prior_predictive_required_before_refits = true,
             regimes = _mgmfrm_validation_prior_regimes(),
             importance_reweighting_is_final_evidence = false,

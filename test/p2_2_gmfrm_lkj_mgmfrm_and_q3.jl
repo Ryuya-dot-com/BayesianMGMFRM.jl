@@ -9,7 +9,7 @@ using Random
 using Statistics
 
 const _P22_SIM = BayesianMGMFRM.ScaleIdentifiedMGMFRM
-const _P22_EXP = BayesianMGMFRM.Experimental
+const _P22_EXP = BayesianMGMFRM.Models
 
 @testset "Fisher-z tails retain their density without correlation clipping" begin
     for z in (0.0, -0.5, 0.5, -10.0, 10.0, -20.0, 20.0, -100.0, 100.0)

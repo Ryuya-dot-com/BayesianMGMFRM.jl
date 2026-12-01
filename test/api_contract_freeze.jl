@@ -22,7 +22,7 @@ end
     @test length(rc.layer1_practitioner) == 41
     @test setdiff(Set(names(BayesianMGMFRM; all = false, imported = false)), Set([:BayesianMGMFRM])) ==
         Set(rc.layer1_practitioner)
-    for nonroot in (:GlassBox, :ValidationSuite, :Legacy, :Experimental, :MRCML,
+    for nonroot in (:GlassBox, :ValidationSuite, :Legacy, :Models, :MRCML,
                     :StanAdapter, :PortableHandoff, :ModelOperationMatrix)
         @test nonroot ∉ names(BayesianMGMFRM)
         @test isdefined(BayesianMGMFRM, nonroot)
@@ -38,9 +38,21 @@ end
 
     mat = BayesianMGMFRM.ModelOperationMatrix.audit()
     @test mat.schema == "bayesianmgmfrm.model_operation_matrix.v1"
-    @test mat.n_routes == length(unique(r.route for r in mat.rows)) == 22
+    @test mat.n_routes == length(unique(r.route for r in mat.rows)) == 27
+    @test only(r for r in mat.rows if r.route == :scalar_gmfrm).tier == :supported
+    @test only(r for r in mat.rows if r.route == :scale_identified_mgmfrm).tier == :domain_scoped
+    @test only(r for r in mat.rows if r.route == :explicit_prior_mgmfrm).tier == :domain_scoped
+    @test only(r for r in mat.rows if r.route == :correlated_3d).tier == :domain_scoped
+    @test only(r for r in mat.rows if r.route == :joint_ratings).operation_tiers.within_criterion_contrast == :domain_scoped
+    @test only(r for r in mat.rows if r.route == :ordinal_association).operation_tiers.event_log_odds_ratio == :domain_scoped
     @test only(r for r in mat.rows if r.route == :scale_identified_mgmfrm).layer2 == :all_supported
     @test only(r for r in mat.rows if r.route == :scalar_mrcml_design).layer2 == :scalar_category_design_tam_and_stan
+    @test only(r for r in mat.rows if r.route == :scalar_mrcml_linked_mmle_contrast).tier == :supported
+    for route in (:scalar_mrcml_gaussian_calibration_transfer,:scalar_mrcml_plausible_values,
+                  :scalar_mrcml_subset_mean_equating)
+        @test only(r for r in mat.rows if r.route == route).tier === :supported
+    end
+    @test all(r.tier == :experimental for r in mat.rows if r.route in (:scalar_mrcml_equating,:scalar_mrcml_population))
     @test only(r for r in mat.rows if r.route == :scalar_mrcml_equating).layer2 == :anchor_constraints_and_covariance
     @test only(r for r in mat.rows if r.route == :scalar_mrcml_population).inference == :grouped_nuts_or_mmle
 
@@ -152,8 +164,8 @@ end
     grp_pv = plausible_values(grp_fit)
     c_pv = contrast(grp_pv; group = "receiving", reference = "reference")
     c_fit = contrast(grp_fit; group = "receiving", reference = "reference")
-    @test c_pv == BayesianMGMFRM.PortableHandoff.group_contrast(grp_pv; group = "receiving", reference = "reference")
-    @test c_fit == c_pv
+    @test isequal(c_pv,BayesianMGMFRM.PortableHandoff.group_contrast(grp_pv; group = "receiving", reference = "reference"))
+    @test isequal(c_fit,c_pv)
     @test_throws ArgumentError contrast(af_fit; group = "receiving", reference = "reference")
 
     # 4. JointRatings & OrdinalAssociation Layer-2 decomposition
@@ -177,9 +189,9 @@ end
         person_lkj_eta = 2.0,
         response_lkj_eta = 2.0,
     )
-    jr_t = BayesianMGMFRM.Experimental.JointRatings.S.Target(jr_rows; criteria = jr_criteria, prior = jr_prior)
+    jr_t = BayesianMGMFRM.Models.JointRatings.S.Target(jr_rows; criteria = jr_criteria, prior = jr_prior)
     q_jr = initial_params(jr_t)
-    @test validate_design(jr_t).passed == true
+    @test :no_cross_response_pairs in validate_design(jr_t).domain_scoped_regime.reasons
     @test logprior(jr_t, q_jr) + loglikelihood(jr_t, q_jr) ≈ logposterior(jr_t, q_jr) atol = 1e-12
     @test stan_data(jr_t) isa Union{AbstractDict, NamedTuple}
 
@@ -196,10 +208,10 @@ end
         person_log_sd_sd = 0.5,
         lambda_sd = 0.5,
     )
-    oa_t = BayesianMGMFRM.Experimental.JointRatings.OrdinalAssociation.model(
+    oa_t = BayesianMGMFRM.Models.JointRatings.OrdinalAssociation.model(
         jr_rows; criteria = jr_criteria, prior = oa_prior)
     q_oa = initial_params(oa_t) .+ 0.05 .* collect(1:length(initial_params(oa_t))) ./ 20
-    @test validate_design(oa_t).passed == true
+    @test :no_response_paired_by_multiple_raters in validate_design(oa_t).domain_scoped_regime.reasons
     @test logprior(oa_t, q_oa) + loglikelihood(oa_t, q_oa) ≈ logposterior(oa_t, q_oa) atol = 1e-12
     @test_throws ArgumentError pointwise_loglikelihood(oa_t, q_oa; unit = :rating)
     @test_throws ArgumentError stan_data(oa_t)
@@ -212,10 +224,10 @@ end
         group = ["G1","G1","G1","G1","G2","G2","G2","G2"],
         score = [0,1,1,2,0,1,2,2],
     ); person = :person, rater = :rater, item = :item, score = :score, group = :group, category_levels = [0, 1, 2])
-    rge_p = BayesianMGMFRM.Experimental.RaterGroupEffects.Prior(
+    rge_p = BayesianMGMFRM.Models.RaterGroupEffects.Prior(
         person_sd = 1.0, group_mean_sd = 1.0, item_sd = 1.0, rater_sd = 1.0,
         step_sd = 1.0, interaction_logmean = -0.5, interaction_logsd = 0.5)
-    rge_t = BayesianMGMFRM.Experimental.RaterGroupEffects.model(rge_fd; prior = rge_p)
+    rge_t = BayesianMGMFRM.Models.RaterGroupEffects.model(rge_fd; prior = rge_p)
     q_rge = initial_params(rge_t)
     @test validate_design(rge_t).identified == true
     @test length(parameter_names(rge_t; scale = :raw)) == length(q_rge)
@@ -232,20 +244,20 @@ end
     @test_throws ArgumentError psis_loo(rge_rec)
     @test_throws ArgumentError prior_sensitivity(rge_rec, :alt)
 
-    rii_p = BayesianMGMFRM.Experimental.RaterItemInteractions.Prior(
+    rii_p = BayesianMGMFRM.Models.RaterItemInteractions.Prior(
         person_sd = 1.0, item_sd = 1.0, rater_sd = 1.0, step_sd = 1.0,
         interaction_logmean = -0.5, interaction_logsd = 0.5)
-    rii_t = BayesianMGMFRM.Experimental.RaterItemInteractions.model(fd; prior = rii_p)
+    rii_t = BayesianMGMFRM.Models.RaterItemInteractions.model(fd; prior = rii_p)
     q_rii = initial_params(rii_t)
     @test validate_design(rii_t).identified == true
     @test logprior(rii_t, q_rii) + loglikelihood(rii_t, q_rii) ≈ logposterior(rii_t, q_rii) atol = 1e-12
     @test_throws ArgumentError stan_data(rii_t)
 
-    cc_p = BayesianMGMFRM.Experimental.CriterionCollapse.Prior(
+    cc_p = BayesianMGMFRM.Models.CriterionCollapse.Prior(
         person_precision_shape = 2.0, person_precision_rate = 2.0,
         rater_precision_shape = 2.0, rater_precision_rate = 2.0,
         step_sd = 1.0, class_alpha = 1.0, class_beta = 1.0)
-    cc_t = BayesianMGMFRM.Experimental.CriterionCollapse.model(fd; prior = cc_p)
+    cc_t = BayesianMGMFRM.Models.CriterionCollapse.model(fd; prior = cc_p)
     q_cc = initial_params(cc_t)
     @test_throws ArgumentError pointwise_loglikelihood(cc_t, q_cc)
     @test_throws ArgumentError stan_data(cc_t)
@@ -257,7 +269,7 @@ end
         (event_id = "ev3", performance = "P2", rater = "R1", time = "T2", score = 2),
         (event_id = "ev4", performance = "P2", rater = "R2", time = "T1", score = 1),
     ]
-    rd_t = BayesianMGMFRM.Experimental.RaterDrift.model(
+    rd_t = BayesianMGMFRM.Models.RaterDrift.model(
         rd_rows; categories = 3, time_ticks = [1, 2], time_labels = ["T1", "T2"],
         time_unit = "year", process = :rw1, innovation_log_sd_mean = -1.0)
     q_rd = initial_params(rd_t)
@@ -272,7 +284,7 @@ end
 
     # 6. ScaleIdentifiedMGMFRM Layer-1 & Layer-2 contract
     sim_sp = mfrm_spec(fd; family = :mgmfrm, dimensions = 1, thresholds = :partial_credit, q_matrix = trues(2, 1))
-    sim_t = BayesianMGMFRM.Experimental.scale_identified_target(sim_sp; log_loading_sd = 0.25)
+    sim_t = BayesianMGMFRM.Models.scale_identified_target(sim_sp; log_loading_sd = 0.25)
     q_sim = initial_params(sim_t) .+ 0.1
     @test validate_design(sim_t).passed && validate_design(sim_t).identified
     @test contract(sim_t).loading_scope === :ability_only

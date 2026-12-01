@@ -13,7 +13,7 @@ shared ratings help separate speaker ability from rater severity. A useful desig
 study asks whether the resulting uncertainty is small enough for your decision,
 as well as whether the model can be estimated reliably.
 
-`BayesianMGMFRM.Experimental.RecoveryPlanning` connects a rating allocation to
+`BayesianMGMFRM.Models.RecoveryPlanning` connects a rating allocation to
 the existing response generator, actual-data checks and saved-fit recovery review.
 It prepares inputs and reads results. It does not run a simulation automatically.
 The optional execution example below explicitly runs one planned dataset and
@@ -69,7 +69,7 @@ version-specific manifest, supply that file instead of `Manifest.toml`.
 ```julia
 using BayesianMGMFRM
 using BayesianMGMFRM.Legacy
-const P = BayesianMGMFRM.Experimental.RecoveryPlanning
+const P = BayesianMGMFRM.Models.RecoveryPlanning
 include(joinpath(pkgdir(BayesianMGMFRM), "examples", "plan_mfrm_recovery.jl"))
 manifest_path = joinpath(dirname(Base.active_project()), "Manifest.toml")
 provenance = MFRMRecoveryExample.provenance(; manifest=manifest_path)
@@ -93,7 +93,7 @@ and a rank-deficient location design. Graph connectivity alone is insufficient.
 Declare the full dataset roster and distinct response/fit seeds in advance;
 different seed values alone do not prove independent random streams.
 
-Read `?BayesianMGMFRM.Experimental.RecoveryPlanning.prepare` in Julia for the
+Read `?BayesianMGMFRM.Models.RecoveryPlanning.prepare` in Julia for the
 complete argument contract. [API help](api-experimental.md#Recovery-planning)
 also documents each operation.
 

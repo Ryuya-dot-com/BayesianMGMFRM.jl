@@ -111,14 +111,24 @@ struct _MRCMLMMLEScratch
     r_pat::Vector{Float64}
 end
 
+function _mrcml_mmle_pattern_buffers(op)
+    slots = length(op.c_pat)
+    return (; v_pat = Vector{Float64}(undef, slots),
+              logp_slot = Vector{Float64}(undef, slots),
+              prob_slot = Vector{Float64}(undef, slots),
+              slot_acc = Vector{Float64}(undef, slots),
+              pat_w = Vector{Float64}(undef, op.n_patterns),
+              r_pat = Vector{Float64}(undef, slots))
+end
+
 function _build_mrcml_mmle_scratch(
         op::B.AdditiveFacets.MRCMLOperator,
         P::Int,
         group::Vector{Int},
         supports::Vector{UnitRange{Int}},
         category::Vector{Int},
-        base_quad)
-    M_tot = length(op.c_pat)
+        base_quad,
+        buffers = _mrcml_mmle_pattern_buffers(op))
     Q = length(base_quad.std_nodes)
     obs_slot = Vector{Int}(undef, op.n_obs)
     @inbounds for n in 1:op.n_obs
@@ -133,14 +143,10 @@ function _build_mrcml_mmle_scratch(
     return _MRCMLMMLEScratch(
         ordinal_rows, obs_slot,
         log_w,
-        Vector{Float64}(undef, M_tot),
-        Vector{Float64}(undef, M_tot),
-        Vector{Float64}(undef, M_tot),
+        buffers.v_pat, buffers.logp_slot, buffers.prob_slot,
         Matrix{Float64}(undef, P, Q),
         Matrix{Float64}(undef, P, Q),
-        Vector{Float64}(undef, M_tot),
-        Vector{Float64}(undef, op.n_patterns),
-        Vector{Float64}(undef, M_tot),
+        buffers.slot_acc, buffers.pat_w, buffers.r_pat,
     )
 end
 
@@ -1379,10 +1385,7 @@ function fit(spec::Union{B.AdditiveFacets.MRCMLTarget,B.AdditiveFacets.MRCMLSpec
         mmle_scratch = isnothing(pop) ?
             _build_mrcml_mmle_scratch(op, P, spec.group, spec.supports, spec.category, base_quad) :
             nothing
-        parts = isnothing(pop) ? nothing : [
-            merge(a, (; scratch = _build_mrcml_mmle_scratch(a.op, length(a.persons), a.owner, a.support, a.category, base_quad)))
-            for a in _population_parts(spec,pop,w)
-        ]
+        parts = isnothing(pop) ? nothing : _grouped_mmle_parts(spec, pop, w, base_quad)
         n_free_val::Int = isnothing(pop) ? n_free : last(sr)
         n_free = n_free_val
         x0 = zeros(Float64, n_free_val)
@@ -1637,12 +1640,20 @@ function fit(spec::Union{B.AdditiveFacets.MRCMLTarget,B.AdditiveFacets.MRCMLSpec
             else
                 population = summary_nt.population
                 compared = filter(!=(pop.reference),pop.groups)
+                offset = Int(get(pop, :has_intercept, false))
                 contrasts = map(eachindex(compared)) do j
-                    c = population.coefficients[j]
-                    (;group=compared[j],reference=pop.reference,c.term,c.estimate,uncertainty(br[j])...)
+                    i = offset + j
+                    c = population.coefficients[i]
+                    (;group=compared[j],reference=pop.reference,c.term,c.estimate,uncertainty(br[i])...)
                 end
-                coefficients = [j <= length(contrasts) ? merge(c,(;se=contrasts[j].propagated_se)) : c
-                                for (j,c) in enumerate(population.coefficients)]
+                coefficients = map(eachindex(population.coefficients)) do i
+                    c = population.coefficients[i]
+                    offset < i <= offset + length(contrasts) || return c
+                    transfer = contrasts[i-offset]
+                    robust = hasproperty(c, :sandwich_se) ?
+                        (;sandwich_se=sqrt(c.sandwich_se^2 + transfer.calibration_variance)) : (;)
+                    merge(c, (;se=transfer.propagated_se), robust)
+                end
                 summary_nt = merge(summary_nt,(;population=merge(population,(;coefficients)),
                     calibration=merge(report,(;contrasts))))
                 push!(warnings,"Group-versus-reference SEs use two-stage calibration propagation when the receiving information qualifies. Other SEs and plug-in plausible values condition on the supplied calibration.")

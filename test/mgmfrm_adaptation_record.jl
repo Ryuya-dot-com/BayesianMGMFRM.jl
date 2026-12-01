@@ -64,7 +64,7 @@ end
 function run_fit_checks(parent)
     @testset "Opt-in adaptation records preserve actual MGMFRM fits and RNG" begin
         spec = specification()
-        prior = B.Experimental.GeneralizedPrior(person_sd=1.3,item_sd=.7)
+        prior = B.Models.GeneralizedPrior(person_sd=1.3,item_sd=.7)
         base = B._mgmfrm_guarded_local_fit_logdensity(spec; prior=B._source_fixture_prior(prior))
         target = B._MGMFRMLocationLogDensity(base)
         initial = [.03sin(i) for i in 1:length(B.initial_params(base))]
@@ -75,7 +75,7 @@ function run_fit_checks(parent)
             plain_rng, recorded_rng = MersenneTwister(924301),MersenneTwister(924301)
             dir = joinpath(parent,"$(coordinates)-$(metric)-$(warmup)")
             plain, recorded = with_logger(NullLogger()) do
-                (B.Experimental.fit(spec;options...,rng=plain_rng),
+                (B.Models.fit(spec;options...,rng=plain_rng),
                  A.fit_recorded(dir,spec;options...,rng=recorded_rng))
             end
             @test isequal(plain.draws,recorded.draws)

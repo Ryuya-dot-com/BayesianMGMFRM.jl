@@ -95,7 +95,7 @@ function _mgmfrm_correlated_2d_predictive_section(fit; interval, ndraws, draw_in
 end
 
 """
-    fit_report(fit::Experimental.CorrelatedMGMFRMFit; view = :public,
+    fit_report(fit::Models.CorrelatedMGMFRMFit; view = :public,
         posterior_lower = 0.025, posterior_upper = 0.975,
         predictive_interval = 0.9, include_prior_predictive = false,
         prior_predictive_ndraws = 100, prior_interval = 0.95, seed = 1, ...)
@@ -241,7 +241,7 @@ function fit_report(fit::_RecordedMGMFRMFit; view::Symbol = :public,
             (:calibration, "Calibration analysis"), (:dff, "DFF analysis")))...)
     criteria_sections = _prediction_report_sections(fit, prediction_request, policy; include_waic, include_loo)
     report = merge((; schema = "bayesianmgmfrm.fit_report.v1", object = :fit_report, created_at = string(now()),
-        family = :mgmfrm, model = metadata.model, estimation_status = :experimental,
+        family = :mgmfrm, model = metadata.model, estimation_status = metadata.status,
         thresholds = spec.thresholds, dimensions = spec.dimensions, dimension_labels = copy(labels), metadata,
         report_policy = (; posterior_lower = lower, posterior_upper = upper, posterior_interval = interval,
             predictive_interval = Float64(predictive_interval), include_posterior_predictive,
@@ -363,7 +363,7 @@ function _render_mgmfrm_correlated_2d(extension, kind, data; size = nothing, ann
 end
 
 """
-    BayesianMGMFRM.plot_posterior(fit::Experimental.CorrelatedMGMFRMFit; kwargs...)
+    BayesianMGMFRM.plot_posterior(fit::Models.CorrelatedMGMFRMFit; kwargs...)
 
 Plot named dimensions, estimated positive loadings/consistencies or population
 rho from a saved result. Use `block = :latent_correlation` for rho or
@@ -382,7 +382,7 @@ function plot_posterior(fit::_RecordedMGMFRMFit; size = nothing, annotation_io =
 end
 
 """
-    BayesianMGMFRM.plot_diagnostics(fit::Experimental.CorrelatedMGMFRMFit; kwargs...)
+    BayesianMGMFRM.plot_diagnostics(fit::Models.CorrelatedMGMFRMFit; kwargs...)
 
 Trace/rank plots in model coordinates (default) or `scale = :raw`. Select a
 block, named dimension or exact parameters as in `plot_posterior`. Derived
@@ -400,7 +400,7 @@ function plot_diagnostics(fit::_RecordedMGMFRMFit; size = nothing, annotation_io
 end
 
 """
-    BayesianMGMFRM.plot_predictive(fit::Experimental.CorrelatedMGMFRMFit;
+    BayesianMGMFRM.plot_predictive(fit::Models.CorrelatedMGMFRMFit;
         interval = 0.9, ndraws = nothing, draw_indices = nothing, seed = 1, size = nothing, annotation_io = stdout)
 
 Plot conditional existing-row category proportions with pointwise predictive
@@ -429,7 +429,7 @@ function _mgmfrm_correlated_2d_plot_extension()
 end
 
 """
-    save_fit_report_bundle(directory, fit::Experimental.CorrelatedMGMFRMFit;
+    save_fit_report_bundle(directory, fit::Models.CorrelatedMGMFRMFit;
         view = :public, figures = nothing, seed = 1, kwargs...)
 
 Save Markdown, JSON and tables; optional `figures` adds editable PDF/SVG and

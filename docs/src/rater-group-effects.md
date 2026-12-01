@@ -6,7 +6,7 @@ these groups and supported coverage. Inspect the design before fitting, then
 interpret a between-rater difference in group effects with its uncertainty.
 
 Does a judge rate one group more severely than another, after allowing the groups
-to differ in ability? `Experimental.RaterGroupEffects` fits **relative severity
+to differ in ability? `Models.RaterGroupEffects` fits **relative severity
 within an explicitly defined rater panel**. For example, compare the gap between
 judges R1 and R2 for groups B and A. This is a uniform severity effect on adjacent
 category logits, not a different use of middle categories or an ability-dependent
@@ -44,7 +44,7 @@ cannot change across a person's rows. Do not label missing ratings as zero.
 
 ```julia
 using BayesianMGMFRM
-RG = BayesianMGMFRM.Experimental.RaterGroupEffects
+RG = BayesianMGMFRM.Models.RaterGroupEffects
 # ratings has columns person, item, rater, group and score.
 data = FacetData(ratings; person=:person, item=:item, rater=:rater,
     group=:group, score=:score, category_levels=0:2)

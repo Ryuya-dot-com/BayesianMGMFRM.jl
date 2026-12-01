@@ -273,24 +273,36 @@ function likelihood_scores(t,q,z; association=nothing)
     buffer=zeros(9);likelihood=0.
     for n in 1:d.N
         ac=association===nothing ? nothing : association(n)
-        if ac!==nothing;likelihood+=ac.lp;g.ac_log_psi[]+=ac.ge;end
-        for a in 1:3
-        K=d.K[a];row=view(buffer,1:K);eta,A=logits!(row,t,z,n,a);ln=M.lognormalizer(row)
-        if ac===nothing || a==3;likelihood+=row[d.y[n,a]]-ln;end
-        r,s,w,j=d.rater[n],d.speaker[n],d.word[n],d.token[n]
-        tail=0.;ge=0.;ga=0.
-        for k in K-1:-1:1
-            tail+=ac===nothing || a==3 ? Int(d.y[n,a]==k+1)-exp(row[k+1]-ln) : (a==1 ? ac.ga[k+1] : ac.gb[k+1])
-            tau=a<=2 ? z.step[k,a]+z.rater_step[a][r,k] : 0.
-            ge+=A*tail;ga+=A*tail*(eta-tau)
-            if a<=2;g.step[k,a]-=A*tail;g.rater_step[a][r,k]-=A*tail;end
+        if ac !== nothing
+            likelihood += ac.lp
+            g.ac_log_psi[] += ac.ge
         end
-        g.speaker[s,a]+=ge;g.word[w,a]+=ge;g.rater[r,a]+=ge;g.token[j,a]+=ge
-        g.time[r,a]+=ge*d.within_time[n];g.pair[r,w,a]+=ge;g.mean[d.rater_group[r],a]+=ge
-        for c in 1:2;g.l1[c][r,a]+=ge*d.l1_contrast[d.l1[n],c];end
-        for p in 1:24;g.beta[p,a]+=ge*d.X[n,p];end
-        g.word_log_slope[w,a]+=ga;g.rater_log_slope[r,a]+=ga
-    end
+        r,s,w,j=d.rater[n],d.speaker[n],d.word[n],d.token[n]
+        for a in 1:3
+            K = d.K[a]
+            joint = ac !== nothing && a <= 2
+            if joint
+                eta, A = ac.predictors[a]
+                joint_score = a == 1 ? ac.ga : ac.gb
+            else
+                row = view(buffer, 1:K)
+                eta, A = logits!(row, t, z, n, a)
+                ln = M.lognormalizer(row)
+                likelihood += row[d.y[n,a]] - ln
+            end
+            tail=0.;ge=0.;ga=0.
+            for k in K-1:-1:1
+                tail += joint ? joint_score[k+1] : Int(d.y[n,a]==k+1) - exp(row[k+1]-ln)
+                tau=a<=2 ? z.step[k,a]+z.rater_step[a][r,k] : 0.
+                ge+=A*tail;ga+=A*tail*(eta-tau)
+                if a<=2;g.step[k,a]-=A*tail;g.rater_step[a][r,k]-=A*tail;end
+            end
+            g.speaker[s,a]+=ge;g.word[w,a]+=ge;g.rater[r,a]+=ge;g.token[j,a]+=ge
+            g.time[r,a]+=ge*d.within_time[n];g.pair[r,w,a]+=ge;g.mean[d.rater_group[r],a]+=ge
+            for c in 1:2;g.l1[c][r,a]+=ge*d.l1_contrast[d.l1[n],c];end
+            for p in 1:24;g.beta[p,a]+=ge*d.X[n,p];end
+            g.word_log_slope[w,a]+=ga;g.rater_log_slope[r,a]+=ga
+        end
     end
     likelihood,g
 end

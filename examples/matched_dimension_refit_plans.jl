@@ -12,14 +12,14 @@ assignment differ; equal numeric prior settings do not make joint predictive
 distributions equal. Neither model is the rater-step scalar GMFRM.
 
 No fitting, model selection or precision guarantee is performed. Fit each
-request with `Experimental.fit(request.model; prior=request.prior, ...)`, then
+request with `Models.fit(request.model; prior=request.prior, ...)`, then
 use `prediction_fold_observations`, `prediction_kfold` and
 `compare_kfold_predictions(...; comparison_axis=:dimensions)`. Retain failed
 folds and diagnostics. This example leaves numerical controls to the caller.
 """
 function matched_dimension_refit_plans(data, split; q_matrix, dimension_labels,
         prior, dataset_id, observation_ids)
-    prior isa BayesianMGMFRM.Experimental.NormalizedMGMFRMPrior ||
+    prior isa BayesianMGMFRM.Models.NormalizedMGMFRMPrior ||
         throw(ArgumentError("supply an explicit normalized MGMFRM prior"))
     q_matrix isa AbstractMatrix && size(q_matrix,2)>=2 ||
         throw(ArgumentError("the comparison Q must have at least two columns"))

@@ -162,7 +162,7 @@ To build a standard isometric specification from `FacetData`, pass
 `mfrm_spec(data; prior = :default)`. The legacy object can hold GMFRM/MGMFRM
 configuration intent for design inspection. A narrower scalar-GMFRM and
 fixed-Q confirmatory MGMFRM subset is available through the explicitly limited
-`BayesianMGMFRM.Experimental.fit(spec)` entrypoint; broader represented
+`BayesianMGMFRM.Models.fit(spec)` entrypoint; broader represented
 configurations remain inspection-only.
 
 Display `spec` at the Julia prompt, or use `show(stdout, MIME"text/plain"(), spec)`
@@ -221,7 +221,7 @@ Stable MFRM/RSM/PCM designs use either default first-level references or
 declared exact individual hard anchors for rater and item blocks, plus
 sum-to-zero threshold steps. GMFRM/MGMFRM preview designs expose their
 declared raw and constrained parameter layouts for inspection; only the narrow
-subset accepted by `BayesianMGMFRM.Experimental.fit(spec)` is numerically
+subset accepted by `BayesianMGMFRM.Models.fit(spec)` is numerically
 available, and that limited entrypoint does not make the preview compiler a
 stable generalized fitting API.
 """

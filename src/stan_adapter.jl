@@ -1615,9 +1615,11 @@ function _handoff_to_stan_fit(rec)
     fixed_set = Set{String}([x.name for x in fixed_entries])
     free_cols = [nm for nm in pnames if !(nm in fixed_set)]
 
+    # Accessing a nested JSON3 array builds its row index. Share that index across draws.
+    draw_rows = rec.draws
     draws = Matrix{Float64}(undef, S, P)
     for s in 1:S
-        row = rec.draws[s]
+        row = draw_rows[s]
         length(row) == P || throw(ArgumentError("corrupted handoff draw row $s"))
         for j in 1:P
             v = Float64(row[j])
@@ -1666,9 +1668,10 @@ function _handoff_to_stan_fit(rec)
         llb = rec.log_lik
         obs_ids = String[String(x) for x in llb.observation_ids]
         K_ll = length(obs_ids)
+        likelihood_rows = llb.rows
         ll_mat = Matrix{Float64}(undef, S, K_ll)
         for s in 1:S
-            r_ll = llb.rows[s]
+            r_ll = likelihood_rows[s]
             for k in 1:K_ll
                 ll_mat[s, k] = Float64(r_ll[k])
             end
@@ -1830,7 +1833,8 @@ function _common_fit_prior_summary(fit)
             family = "gmfrm",
             coordinate_space = "raw_unconstrained",
             identification = "gmfrm_item_sum_to_zero",
-            threshold_owner = "rater",
+            logit_scale = B._guarded_logit_scale(fit.design.spec),
+            threshold_owner = String(B._gmfrm_step_owner(fit.design.spec)),
             estimator = "nuts_only",
             person = (; role = "person_ability", family = "Normal",
                 label = "Normal(0, $(round(p.person_sd; digits = 4)))", sd = p.person_sd),
@@ -1842,7 +1846,7 @@ function _common_fit_prior_summary(fit)
                 label = "Normal(0, $(round(p.log_discrimination_sd; digits = 4)))", sd = p.log_discrimination_sd),
             log_rater_consistency = (; role = "log_rater_consistency", family = "Normal",
                 label = "Normal(0, $(round(p.log_consistency_sd; digits = 4)))", sd = p.log_consistency_sd),
-            step = (; role = "rater_steps", family = "Normal",
+            step = (; role = B._gmfrm_shared_steps(fit.design.spec) ? "shared_steps" : "rater_steps", family = "Normal",
                 label = "Normal(0, $(round(p.step_sd; digits = 4)))", sd = p.step_sd),
         )
     elseif fit isa B.MGMFRMFit
@@ -2247,8 +2251,8 @@ include("plausible_values.jl")
 
 end # module PortableHandoff
 
-contrast(pv::PortableHandoff.PlausibleValues; group, reference, level = 0.95) =
-    PortableHandoff.group_contrast(pv; group, reference, level)
+contrast(pv::PortableHandoff.PlausibleValues; group, reference, level = 0.95, estimand = :population_mean) =
+    PortableHandoff.group_contrast(pv; group, reference, level, estimand)
 
 # ---------------------------------------------------------------------------
 # Layer-1 & Layer-2 Root Dispatches for `StanAdapter.Fit` and `PortableHandoff.Handoff`

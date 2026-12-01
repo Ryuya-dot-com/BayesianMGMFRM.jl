@@ -63,7 +63,7 @@ checked=E.check_fit(plan,input,fit;seed=reference.seed)
 @testset "Reject swapped data, prior, seeds, coordinates and raw/direct mismatch" begin
     @test checked.direct≈fit.direct_draws atol=1e-12
     @test_throws ArgumentError E.check_fit(plan,input,fit;seed=reference.seed+1)
-    badprior=B._source_fixture_prior(B.Experimental.GeneralizedPrior(;person_sd=2.))
+    badprior=B._source_fixture_prior(B.Models.GeneralizedPrior(;person_sd=2.))
     @test_throws ArgumentError E.check_fit(plan,input,replacefit(fit;prior=badprior);seed=reference.seed)
     @test_throws ArgumentError E.check_fit(plan,input,replacefit(fit;backend=:cmdstan);seed=reference.seed)
     badnames=merge(fit.diagnostic_surface,(;raw_parameter_names=reverse(fit.diagnostic_surface.raw_parameter_names)))

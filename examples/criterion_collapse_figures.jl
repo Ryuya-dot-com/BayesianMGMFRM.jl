@@ -5,7 +5,7 @@ if abspath(PROGRAM_FILE)==abspath(@__FILE__) && (isempty(ARGS) || ARGS==["--help
 end
 module CriterionCollapseFiguresExample
 using BayesianMGMFRM,CairoMakie
-const C=BayesianMGMFRM.Experimental.CriterionCollapse
+const C=BayesianMGMFRM.Models.CriterionCollapse
 """Render saved computed reports; no native draws, fitting or prediction RNG."""
 function main(args=ARGS)
     length(args)==5 || error("Usage: criterion_collapse_figures.jl OUTPUT CLASS_REPORT CLASS_SHA256 CATEGORY_REPORT CATEGORY_SHA256")

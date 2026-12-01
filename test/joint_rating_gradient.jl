@@ -2,7 +2,7 @@ module JointRatingGradientTests
 using Test, BayesianMGMFRM, LinearAlgebra
 import LogDensityProblems as L
 const B=BayesianMGMFRM
-const S=B.Experimental.JointRatings.S
+const S=B.Models.JointRatings.S
 const FD=B.ForwardDiff
 include("joint_ratings_fixture.jl")
 function finite_checks()
@@ -10,6 +10,13 @@ function finite_checks()
         for (K,shared,predictors) in ((2,true,false),(3,true,true),(4,false,true),(9,false,false))
             t=static_fixture(;K,shared,predictors,sparse=true,repeated=true)
             qs=static_points(t)
+            # Reports request every category, while the sampler needs the observed one.
+            for q in (qs[2], last(qs))
+                table = S.category_logprobs(t,q)
+                observed = [table[n,y+1] for (n,y) in enumerate(t.data.score)]
+                @test observed == B.pointwise_loglikelihood(t,q)
+                @test all(row -> sum(exp,row) ≈ 1, eachrow(table))
+            end
             for z in (-1000.,-100.,-23.35152179432271,20.454138487056348,100.,1000.)
                 q=copy(qs[2]);q[t.blocks.correlation].=[z,-z];push!(qs,q)
             end

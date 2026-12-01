@@ -3,8 +3,8 @@ module AdditiveFacets
 import BayesianMGMFRM as B
 import LogDensityProblems as L
 using LinearAlgebra, SparseArrays, Random, Statistics
-const N = B.Experimental.JointRatings.Numerics
-const S = B.Experimental.JointRatings.S
+const N = B.Models.JointRatings.Numerics
+const S = B.Models.JointRatings.S
 
 struct Block
     name::Symbol
@@ -1006,15 +1006,14 @@ function contrast(f::AdditiveFacets.Fit; kwargs...)
         return AdditiveFacets._mrcml_dff_contrast(t, f; kwargs...)
     end
     if haskey(kwargs, :group) || haskey(kwargs, :reference)
-        any(k -> !(k in (:group, :reference, :level)), keys(kwargs)) &&
-            throw(ArgumentError("grouped population contrast accepts only `group`, `reference`, and `level = 0.95`"))
+        any(k -> !(k in (:group, :reference, :level, :estimand)), keys(kwargs)) &&
+            throw(ArgumentError("grouped population contrast accepts only `group`, `reference`, `level` and `estimand`"))
         (haskey(kwargs, :group) && haskey(kwargs, :reference)) ||
             throw(ArgumentError("grouped population contrast requires both `group` and `reference`"))
         t = AdditiveFacets.checked(f; full = true)
         t isa AdditiveFacets.MRCMLTarget && hasproperty(t.spec_record, :population) ||
             throw(ArgumentError("grouped population contrast requires a grouped scalar MRCML Bayesian fit"))
-        return contrast(plausible_values(f); group = kwargs[:group], reference = kwargs[:reference],
-            level = get(kwargs, :level, 0.95))
+        return contrast(plausible_values(f); kwargs...)
     end
     return posterior_contrast(f; kwargs...)
 end

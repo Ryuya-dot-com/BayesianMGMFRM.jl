@@ -9,7 +9,7 @@ const B=BayesianMGMFRM
         rater=["R$(x[3])" for x in cells],score=[mod1(i,4) for i in eachindex(cells)]);
         person=:person,item=:item,rater=:rater,score=:score,category_levels=1:4)
     spec=mfrm_spec(data;family=:mgmfrm,dimensions=2,thresholds=:partial_credit,q_matrix=S.F.Q)
-    prior(sd)=B.Experimental.NormalizedMGMFRMPrior(;prior_model=:exchangeable,
+    prior(sd)=B.Models.NormalizedMGMFRMPrior(;prior_model=:exchangeable,
         merge(S.F.SCALES,(;log_discrimination_sd=sd))...)
     base=B._normalized_mgmfrm_target(spec,prior(.5))
     raw=.2randn(MersenneTwister(26092750),24,128)

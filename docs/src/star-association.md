@@ -8,13 +8,12 @@ numerical parameterization section explains advanced choices and their limits.
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This is a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 When raters evaluate each performance or entity across $D \ge 2$ criteria that
 may have **different numbers of score categories** ($K_c \ge 2$, including
-mixed ordinal and binary criteria), `BayesianMGMFRM.Experimental.StarAssociation`
-(or `BayesianMGMFRM.Experimental.joint_rating_spec(...; association = :star)`)
+mixed ordinal and binary criteria), `BayesianMGMFRM.Models.StarAssociation`
+(or `BayesianMGMFRM.Models.joint_rating_spec(...; association = :star)`)
 estimates:
 
 1. **Correlated multidimensional entity abilities and rater severities** under
@@ -218,14 +217,23 @@ transformed coordinates and every retained sampler record. The original names
 A partial check with `check_transformed=false` reports the omitted gate as missing
 and cannot return whole-fit or overall qualification.
 
-The additional focal gates apply only to `result.focal_parameters`: the finite
-entity correlations `cor_entity_direct[branch]`, pairing each branch with the root.
-The default MCSE limits are 0.01 for the mean and 0.02 for the 2.5%/97.5% interval
-endpoints. They do not qualify all population correlations, residual associations,
-contrasts, ranks or predicted event probabilities. Those require their own
-reported MCSE and a justified precision criterion. Changing the graph root also
-changes this focal list. Passing these numerical gates does not establish prior
-adequacy, fit, identification or scientific validity; source warnings remain.
+Before fitting, inspect `validate_design(model).overlap` for the number of entities assessed by multiple raters and the number of raters who assessed multiple entities. Repeated assessments of one entity by one rater count as a single assignment. These counts describe the available replication.
+
+The default focal quantities are the finite-entity correlations
+`cor_entity_direct[branch]`. To check the within-event association of each
+branch with the root, use `qualify(fitted; focal_quantity=:event_association)`
+on a model that estimates these coefficients. Inspect `result.focal` for the
+named `phi[branch]` estimates, diagnostics, mean MCSE and both 95% interval
+endpoint MCSEs. Whole-fit and sampler checks apply to both choices.
+
+Default MCSE limits are 0.01 for the mean and 0.02 for each endpoint. Choose
+`mean_mcse_max` and `endpoint_mcse_max` in the units of the selected quantity.
+For example, the association term uses category scores scaled by each
+criterion's score range. The adjacent-cell log odds ratio along a root–branch
+edge is thus `phi[branch] / ((K_root - 1) * (K_branch - 1))`, conditional on
+the facet effects and other branches. Star estimation remains Experimental.
+Numerical precision of these coefficients leaves design identification, recovery
+and predictive adequacy to be assessed for the application.
 
 ## Glass-Box Researcher Inspection
 
@@ -245,40 +253,40 @@ sdata = stan_data(spec)
 ## Reference
 
 ```@docs
-BayesianMGMFRM.Experimental.StarAssociation
-BayesianMGMFRM.Experimental.StarAssociation.contract
-BayesianMGMFRM.Experimental.StarAssociation.FacetBasis
-BayesianMGMFRM.Experimental.StarAssociation.validate_design
-BayesianMGMFRM.Experimental.StarAssociation.prior_draw
-BayesianMGMFRM.Experimental.StarAssociation.simulate
-BayesianMGMFRM.Experimental.StarAssociation.prior_predictive_check
-BayesianMGMFRM.Experimental.StarAssociation.fit
-BayesianMGMFRM.Experimental.StarAssociation.qualify
-BayesianMGMFRM.Experimental.StarAssociation.posterior_summary
-BayesianMGMFRM.Experimental.StarAssociation.facet_summary
-BayesianMGMFRM.Experimental.StarAssociation.category_summary
-BayesianMGMFRM.Experimental.StarAssociation.reliability
-BayesianMGMFRM.Experimental.StarAssociation.ranking
-BayesianMGMFRM.Experimental.StarAssociation.classification
-BayesianMGMFRM.Experimental.StarAssociation.waic
-BayesianMGMFRM.Experimental.StarAssociation.psis_loo
-BayesianMGMFRM.Experimental.StarAssociation.criteria
-BayesianMGMFRM.Experimental.StarAssociation.predictive_check
-BayesianMGMFRM.Experimental.StarAssociation.compare_models
-BayesianMGMFRM.Experimental.StarAssociation.prior_sensitivity
-BayesianMGMFRM.Experimental.StarAssociation.evaluate
-BayesianMGMFRM.Experimental.StarAssociation.save_fit
-BayesianMGMFRM.Experimental.StarAssociation.load_fit
-BayesianMGMFRM.Experimental.StarAssociation.parameter_names
-BayesianMGMFRM.Experimental.StarAssociation.facet_basis
-BayesianMGMFRM.Experimental.StarAssociation.coordinates
-BayesianMGMFRM.Experimental.StarAssociation.reparameterize_point
-BayesianMGMFRM.Experimental.StarAssociation.reparameterize_draws
-BayesianMGMFRM.Experimental.StarAssociation.logprior
-BayesianMGMFRM.Experimental.StarAssociation.loglikelihood
-BayesianMGMFRM.Experimental.StarAssociation.pointwise_loglikelihood
-BayesianMGMFRM.Experimental.StarAssociation.logposterior
-BayesianMGMFRM.Experimental.StarAssociation.logdensity_and_gradient
-BayesianMGMFRM.Experimental.StarAssociation.stan_data
-BayesianMGMFRM.Experimental.StarAssociation.sampler_controls
+BayesianMGMFRM.Models.StarAssociation
+BayesianMGMFRM.Models.StarAssociation.contract
+BayesianMGMFRM.Models.StarAssociation.FacetBasis
+BayesianMGMFRM.Models.StarAssociation.validate_design
+BayesianMGMFRM.Models.StarAssociation.prior_draw
+BayesianMGMFRM.Models.StarAssociation.simulate
+BayesianMGMFRM.Models.StarAssociation.prior_predictive_check
+BayesianMGMFRM.Models.StarAssociation.fit
+BayesianMGMFRM.Models.StarAssociation.qualify
+BayesianMGMFRM.Models.StarAssociation.posterior_summary
+BayesianMGMFRM.Models.StarAssociation.facet_summary
+BayesianMGMFRM.Models.StarAssociation.category_summary
+BayesianMGMFRM.Models.StarAssociation.reliability
+BayesianMGMFRM.Models.StarAssociation.ranking
+BayesianMGMFRM.Models.StarAssociation.classification
+BayesianMGMFRM.Models.StarAssociation.waic
+BayesianMGMFRM.Models.StarAssociation.psis_loo
+BayesianMGMFRM.Models.StarAssociation.criteria
+BayesianMGMFRM.Models.StarAssociation.predictive_check
+BayesianMGMFRM.Models.StarAssociation.compare_models
+BayesianMGMFRM.Models.StarAssociation.prior_sensitivity
+BayesianMGMFRM.Models.StarAssociation.evaluate
+BayesianMGMFRM.Models.StarAssociation.save_fit
+BayesianMGMFRM.Models.StarAssociation.load_fit
+BayesianMGMFRM.Models.StarAssociation.parameter_names
+BayesianMGMFRM.Models.StarAssociation.facet_basis
+BayesianMGMFRM.Models.StarAssociation.coordinates
+BayesianMGMFRM.Models.StarAssociation.reparameterize_point
+BayesianMGMFRM.Models.StarAssociation.reparameterize_draws
+BayesianMGMFRM.Models.StarAssociation.logprior
+BayesianMGMFRM.Models.StarAssociation.loglikelihood
+BayesianMGMFRM.Models.StarAssociation.pointwise_loglikelihood
+BayesianMGMFRM.Models.StarAssociation.logposterior
+BayesianMGMFRM.Models.StarAssociation.logdensity_and_gradient
+BayesianMGMFRM.Models.StarAssociation.stan_data
+BayesianMGMFRM.Models.StarAssociation.sampler_controls
 ```

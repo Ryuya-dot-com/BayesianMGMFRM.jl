@@ -2,7 +2,7 @@
 using BayesianMGMFRM
 
 function compare_saved_rater_drift(static_path,static_sha256,rw1_path,rw1_sha256,output)
-    drift=BayesianMGMFRM.Experimental.RaterDrift
+    drift=BayesianMGMFRM.Models.RaterDrift
     static=drift.load_report(static_path;expected_sha256=static_sha256)
     rw1=drift.load_report(rw1_path;expected_sha256=rw1_sha256)
     comparison=drift.compare(static,rw1)

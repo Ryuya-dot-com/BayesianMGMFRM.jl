@@ -96,7 +96,7 @@ function check(t::Union{C.Target,C.AssociationTarget};ndraws,seed,interval=.95,c
             "Count intervals describe replicated responses; the conditional expected mean integrates category probabilities over prior draws.",
             "Independent-draw mean/CDF MCSE is separate from predictive intervals; a constant empirical sample has unavailable precision.",
             "Discrete endpoint CDF screens are not quantile MCSE, simultaneous guarantees or calibrated prior-adequacy tests."]))
-    d=R.normalized(B.Experimental.JointRatings.W.jsonsafe(body));d["content_hash"]=B._cache_hash(d)
+    d=R.normalized(B.Models.JointRatings.W.jsonsafe(body));d["content_hash"]=B._cache_hash(d)
     check_report(JSON3.read(JSON3.write(d)))
 end
 

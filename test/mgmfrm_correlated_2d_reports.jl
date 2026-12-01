@@ -37,7 +37,8 @@ function check_report(fit)
     report = fit_report(fit; options..., view = :full, require_complete = true)
     @test rand() == expected
     @test report.schema == "bayesianmgmfrm.fit_report.v1"
-    @test report.family === :mgmfrm && report.estimation_status === :experimental
+    expected_tier = length(record.spec.data.category_levels) >= 3 && length(record.spec.data.rater_levels) >= 2 ? :domain_scoped : :experimental
+    @test report.family === :mgmfrm && report.estimation_status === expected_tier
     @test report.report_status === :complete && fit_report_health(report).complete
     @test !report.diagnostics.summary.passed && !isempty(report.diagnostics.warning_rows)
     @test report.diagnostics.summary.flag === diagnostics(fit).summary.flag
@@ -106,7 +107,7 @@ function check_report(fit)
     @test isequal(selected.diagnostics, report.diagnostics)
     @test selected.prior_predictive.ndraws == 7 && selected.posterior_predictive.n_replicates == 2
     public = fit_report_public(report)
-    @test public.schema == "bayesianmgmfrm.fit_report_public.v1" && public.status === :experimental
+    @test public.schema == "bayesianmgmfrm.fit_report_public.v1" && public.status === expected_tier
     @test public.diagnostics.summary.flag === report.diagnostics.summary.flag
     @test isequal(public.direct_posterior.correlation_rows, report.direct_posterior.correlation_rows)
     @test isequal(public.direct_posterior.correlation_mcse_rows, report.direct_posterior.correlation_mcse_rows)

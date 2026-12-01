@@ -32,7 +32,10 @@ function _equation_kernel(spec::FacetSpec)
             "eta[k] = (k - 1) * (theta[p] - beta_r[r] - beta_i[i]) - sum_{m=1}^{k-1} d[m]" :
             "eta[k] = (k - 1) * (theta[p] - beta_r[r] - beta_i[i]) - sum_{m=1}^{k-1} d[i,m]"
     elseif spec.family === :gmfrm
-        return "eta[k] = sum_{m=1}^{k} alpha_r[r] * alpha_i[i] * (theta[p] - beta_i[i] - beta_r[r] - d[r,m])"
+        scale = _guarded_logit_scale(spec)
+        factor = scale == 1.0 ? "" : "$scale * "
+        step = _gmfrm_shared_steps(spec) ? "d[m]" : "d[r,m]"
+        return "eta[1] = 0; eta[k] = sum_{m=2}^{k} $(factor)alpha_r[r] * alpha_i[i] * (theta[p] - beta_i[i] - beta_r[r] - $step)"
     elseif spec.family === :mgmfrm
         return "eta[k] = sum_{m=1}^{k} 1.7 * alpha_r[r] * (sum_l alpha_i_l[i,l] * theta[p,l] - beta_i[i] - beta_r[r] - d[i,m])"
     end
@@ -51,7 +54,7 @@ function _equation_required_blocks(spec::FacetSpec)
             :item_difficulty,
             :item_discrimination,
             :rater_consistency,
-            :rater_step,
+            _gmfrm_shared_steps(spec) ? :global_step : :rater_step,
         )
     elseif spec.family === :mgmfrm
         return (
@@ -81,8 +84,8 @@ function _equation_identification(spec::FacetSpec)
         return (
             :prod_item_discrimination_equals_one,
             :sum_item_difficulty_equals_zero,
-            :rater_first_step_fixed_zero,
-            :rater_step_sum_to_zero,
+            _gmfrm_shared_steps(spec) ? :global_first_step_fixed_zero : :rater_first_step_fixed_zero,
+            _gmfrm_shared_steps(spec) ? :global_step_sum_to_zero : :rater_step_sum_to_zero,
             :ability_distribution_sets_location_and_scale,
         )
     elseif spec.family === :mgmfrm
@@ -129,10 +132,9 @@ records the intended likelihood family, a compact adjacent-category logit
 kernel, primary-source references, required parameter blocks, identification
 restrictions, and implementation gaps.
 
-For GMFRM/MGMFRM specifications, `fit_ready` continues to describe the stable
-compiler route and remains `false`. `experimental_fit_available` separately
-records whether the documented limited configuration can be executed through
-[`BayesianMGMFRM.Experimental.fit`](@ref). The implementation-gap rows retain
+For generalized specifications, `fit_ready` describes the design compiler.
+Use `fit_available` and `fit_entrypoint` for estimation.
+`experimental_fit_available` identifies operations requiring the specialized interface. The implementation-gap rows retain
 the broader literature-alignment work that is outside that limited route;
 `implementation_gap_scope` identifies that stable-compiler and broader-model
 boundary explicitly.
@@ -140,7 +142,8 @@ boundary explicitly.
 function model_equation(spec::FacetSpec)
     _is_mfrm_fixed_q(spec) && _require_current_facet_spec(spec, "model_equation")
     implementation_gaps = _equation_implementation_gaps(spec)
-    experimental_fit_available = _is_mfrm_fixed_q(spec) || _experimental_generalized_fit_supported(spec)
+    availability = _public_model_availability(spec)
+    experimental_fit_available = availability.stability === :experimental
     return (;
         schema = "bayesianmgmfrm.model_equation.v1",
         family = spec.family,
@@ -162,14 +165,35 @@ function model_equation(spec::FacetSpec)
             :none : :stable_compiler_and_broader_scope,
         fit_ready = spec.estimation_status === :fit_supported &&
             isempty(implementation_gaps),
+        fit_available = availability.fit_available,
+        fit_entrypoint = availability.entrypoint,
         experimental_fit_available,
         experimental_fit_entrypoint =
             experimental_fit_available ?
-            "BayesianMGMFRM.Experimental.fit(spec)" : nothing,
+            "BayesianMGMFRM.Models.fit(spec)" : nothing,
     )
 end
 
 model_equation(design::FacetDesign) = model_equation(design.spec)
+
+# Existing saved unit-scale specifications have no override in the fixed constraints.
+const _GMFRM_APPENDIX_SCALE = (; block=:logit_scale, constraint=:fixed_value,
+    transform=:identity, status=:implemented, value=1.7,
+    note="Uto and Ueno (2020) Appendix, p. 493")
+
+_gmfrm_shared_steps(spec::FacetSpec) = spec.family === :gmfrm && spec.thresholds === :rating_scale
+_gmfrm_step_owner(spec::FacetSpec) = _gmfrm_shared_steps(spec) ? :global : :rater
+_gmfrm_step_groups(spec::FacetSpec) = _gmfrm_shared_steps(spec) ? 1 : length(spec.data.rater_levels)
+
+function _guarded_logit_scale(spec::FacetSpec)
+    spec.family === :mgmfrm && return 1.7
+    if spec.family === :gmfrm
+        for row in spec.constraints
+            row.block === :logit_scale && return row.value
+        end
+    end
+    return 1.0
+end
 
 function _constraint_rows(;
         family::Symbol,
@@ -180,7 +204,8 @@ function _constraint_rows(;
         q_matrix,
         validation_bias_terms,
         anchors,
-        estimation_status::Symbol)
+        estimation_status::Symbol,
+        source_logit_scale = nothing)
     _is_mfrm_fixed_q(family, dimensions) && return _mfrm_fixed_q_constraints()
     implemented = estimation_status === :fit_supported ? :implemented : :specified_only
     rows = NamedTuple[]
@@ -264,9 +289,9 @@ function _constraint_rows(;
             (;
                 block = :rater_steps,
                 constraint = :first_step_zero_sum_to_zero,
-                transform = :rater_category_steps,
+                transform = thresholds === :rating_scale ? :shared_category_steps : :rater_category_steps,
                 status = :specified_only,
-                note = "rater-specific category-use steps d_rm with d_r1 = 0 and sum_{m=2}^K d_rm = 0",
+                note = thresholds === :rating_scale ? "one shared centered category-use step vector" : "rater-specific category-use steps d_rm with d_r1 = 0 and sum_{m=2}^K d_rm = 0",
             ),
         ])
     elseif family === :mgmfrm
@@ -359,6 +384,11 @@ function _constraint_rows(;
                     "hard anchor declared in specification; fitting support is unavailable for this declaration",
         ))
     end
+    if !isnothing(source_logit_scale) && source_logit_scale != 1.0
+        row = source_logit_scale == 1.7 ? _GMFRM_APPENDIX_SCALE :
+            merge(_GMFRM_APPENDIX_SCALE, (;value=Float64(source_logit_scale), note="User-selected response multiplier"))
+        push!(rows, row)
+    end
     return rows
 end
 
@@ -407,8 +437,8 @@ constraint_table(spec)
 ```
 
 The equation and constraints describe the model you requested. Inspect its
-priors before fitting. Use [`fit`](@ref) for stable one-dimensional MFRM and
-[`BayesianMGMFRM.Experimental.fit`](@ref) for admitted models.
+priors before fitting. Use [`fit`](@ref) for one-dimensional MFRM and scalar rater-consistency GMFRM, and
+[`BayesianMGMFRM.Models.fit`](@ref) for specialized models.
 Constructing a specification does not mean that every configuration is fit-supported.
 
 Display `spec` to check the model meaning before fitting. `family` selects the
@@ -416,9 +446,15 @@ response model even though this constructor retains the name `mfrm_spec`.
 The MGMFRM selector `discrimination = :none` still estimates positive active
 item-dimension loadings and rater consistency; GMFRM's `:rater` selector also
 estimates item discrimination. These are compatibility selectors, not a list of
-all estimated slopes. `bias` requests cell/design checks only: it does not add
+all estimated slopes. With `family=:gmfrm, discrimination=:rater`, set
+`source_logit_scale=1.0` (default, printed Eq. 9) or `source_logit_scale=1.7`
+(2020 Appendix, p. 493) to select the multiplier in the same two-slope
+response equation. Any positive finite multiplier can be supplied. Set
+`thresholds=:rating_scale` to estimate one shared step vector, or use the default
+`:partial_credit` to estimate a vector per rater. Each free step has its prior once.
+`bias` requests cell/design checks only: it does not add
 fitted interactions. For jointly fitted rater-item effects, see the separate
-`BayesianMGMFRM.Experimental.RaterItemInteractions` model and its restrictions.
+`BayesianMGMFRM.Models.RaterItemInteractions` model and its restrictions.
 
 # Extended help
 
@@ -428,7 +464,7 @@ The default `family = :mfrm`, `dimensions = 1`, and
 anchors. Multidimensional MFRM with explicit Q and named dimensions supports
 partial-credit specification and `getdesign(spec; preview = true)` inspection.
 Estimate its fixed-coefficient unit-logit model through
-`BayesianMGMFRM.Experimental.fit`, using Julia or CmdStan and `MFRMPrior`.
+`BayesianMGMFRM.Models.fit`, using Julia or CmdStan and `MFRMPrior`.
 For a one-dimensional comparison using the MGMFRM equation, explicitly set
 `family=:mgmfrm, dimensions=1, q_matrix=trues(n_items, 1)` with partial-credit
 thresholds. This retains item-owned steps and the 1.7 scale constant; it is not
@@ -437,7 +473,7 @@ scales in matched-dimensional comparisons, and inspect the full model contract.
 GMFRM/MGMFRM configurations can be represented for
 manifest and constraint review with `estimation_status = :specified_only`.
 The guarded generalized numerical path is narrower than this representation
-surface: it requires `thresholds = :partial_credit`, no anchors or fitted DFF
+surface: it requires partial credit for fixed-Q MGMFRM, no anchors or fitted DFF
 terms, and the family-specific discrimination/Q contract documented by
 [`fit`](@ref). Other specified-only configurations remain inspection-only and
 are rejected before numerical evaluation.
@@ -513,10 +549,20 @@ function mfrm_spec(data::FacetData;
         anchors = NamedTuple[],
         min_cell_count::Int = 2,
         validation_report::Union{Nothing,ValidationReport} = nothing,
+        source_logit_scale::Union{Nothing,Real} = nothing,
         prior = nothing,
         identification::Union{Nothing,Symbol} = nothing,
         intercept = nothing,
         kwargs...)
+    if source_logit_scale !== nothing
+        family === :gmfrm && discrimination === :rater &&
+            prior === nothing && identification in (nothing, :reference) && isempty(kwargs) ||
+            throw(ArgumentError("source_logit_scale selects the guarded scalar GMFRM with discrimination=:rater"))
+        source_logit_scale isa Bool && throw(ArgumentError("source_logit_scale must be a finite positive number"))
+        source_logit_scale = Float64(source_logit_scale)
+        isfinite(source_logit_scale) && source_logit_scale > 0 ||
+            throw(ArgumentError("source_logit_scale must be a finite positive number"))
+    end
     identification in (nothing, :isometric, :reference) ||
         throw(ArgumentError("identification must be :isometric or :reference; got $(repr(identification))"))
     if prior === nothing && (identification === nothing || identification === :reference) && isempty(kwargs)
@@ -605,6 +651,7 @@ function mfrm_spec(data::FacetData;
         validation_bias_terms = checked_bias_terms,
         anchors = checked_anchors,
         estimation_status,
+        source_logit_scale,
     )
     prior_blocks = _prior_rows(checked_family, checked_dimensions, checked_discrimination)
     return FacetSpec(

@@ -1,6 +1,7 @@
 # Coordinates and covariance axes travel together in the source's declared order.
 function _joint_calibration(input, steps)
-    input isa NamedTuple && Set(keys(input)) == Set((:coordinates, :covariance)) ||
+    input isa NamedTuple && haskey(input,:coordinates) && haskey(input,:covariance) &&
+        all(k -> k in (:coordinates,:covariance,:source), keys(input)) ||
         throw(ArgumentError("calibration requires coordinates and their covariance"))
     records = input.coordinates
     records isa Union{AbstractVector,Tuple} && !isempty(records) ||
@@ -33,7 +34,19 @@ function _joint_calibration(input, steps)
     isposdef(Symmetric(V)) || throw(ArgumentError("calibration covariance must be positive definite on independent coordinates"))
     fixed = (;facets=(;facets...))
     isempty(upper) || (fixed=merge(fixed,(;steps=(owner=steps,values=upper))))
-    return (;coordinates,covariance=V), fixed
+    calibration = (;coordinates,covariance=V)
+    if haskey(input,:source)
+        s = input.source
+        s isa NamedTuple && Set(keys(s))==Set((:kind,:fit_hash,:parameters,:n_draws)) &&
+            get(s,:kind,nothing) === :gaussian_posterior &&
+            get(s,:fit_hash,nothing) isa AbstractString && occursin(r"^[0-9a-f]{64}$",s.fit_hash) &&
+            get(s,:parameters,nothing) isa AbstractVector && length(s.parameters)==n &&
+            all(x->x isa AbstractString,s.parameters) && allunique(s.parameters) &&
+            get(s,:n_draws,nothing) isa Integer && s.n_draws > n ||
+            throw(ArgumentError("invalid posterior calibration provenance"))
+        calibration = merge(calibration,(;source=deepcopy(s)))
+    end
+    return calibration, fixed
 end
 
 # Columns map perturbations on the supplied scale into reconstructed model values.

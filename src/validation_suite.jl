@@ -12,7 +12,7 @@ package via `using BayesianMGMFRM.ValidationSuite`.
 module ValidationSuite
 
 const _ROOT = parentmodule(@__MODULE__)
-const _EXP = getfield(_ROOT, :Experimental)
+const _EXP = getfield(_ROOT, :Models)
 
 const RecoveryPlanning = getfield(_EXP, :RecoveryPlanning)
 

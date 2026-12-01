@@ -71,8 +71,9 @@ function B.plausible_values(f::B.AdditiveFacets.Fit)
     P = length(t.people)
     q = B.qualify(f)
     qualification = (;q.qualified,q.parameter_gate_passed,q.sampler_gate_passed,q.telemetry_complete)
+    source = get(get(t.spec_record,:calibration,(;)),:source,nothing)
     return PlausibleValues((;schema=PV_SCHEMA,method="joint_posterior",source_hash=f.record.content_hash,
-        qualification,design=_pv_design(t.spec_record.population),seed=nothing,
+        (isnothing(source) ? (;) : (;calibration_source=deepcopy(source)))..., qualification,design=_pv_design(t.spec_record.population),seed=nothing,
         parameter_names=m.names[P+1:end],fixed_measurement=sort!(collect(t.operator.fixed_model_names)),calibration=nothing,
         draws=[(;imputation=i,chain=run.chain_ids[i],iteration=run.iterations[i],
                  theta=m.values[i,1:P],parameters=m.values[i,P+1:end]) for i in axes(m.values,1)]))
@@ -135,35 +136,63 @@ function save_pvs(path,pv::PlausibleValues)
 end
 
 """
-    PortableHandoff.group_contrast(pvs; group, reference, level=0.95)
+    PortableHandoff.group_contrast(pvs; group, reference, level=0.95, estimand=:population_mean)
 
 Compare two named population means at the same covariates. For joint PVs use
-each draw's regression contrast and return an equal-tailed credible interval.
+each draw's regression contrast. With `estimand=:cohort_mean`, average the
+sampled abilities of the actual people in each group, at their observed
+covariates, in every joint draw. Both give an equal-tailed credible interval
+and chain-aware Monte Carlo errors for the mean and endpoints when available.
 For plug-in PVs fit an unweighted regression with a separate group intercept
 and common covariate slopes in each imputation. Pool the independent-person
 HC2 variances with Rubin's large-complete-sample rule. The resulting interval
 is conditional on calibration and population hyperparameters. `mcse_imputation`
 measures only finite-imputation uncertainty in the pooled point estimate.
 """
-function group_contrast(pv::PlausibleValues; group,reference,level=0.95)
+function group_contrast(pv::PlausibleValues; group,reference,level=0.95,estimand=:population_mean)
     level isa Real && 0 < level < 1 || throw(ArgumentError("level must be between 0 and 1"))
     r, d = pv.record, pv.record.design
     groups = _pv_label.(d.groups)
-    g, h = findfirst(==(group),groups), findfirst(==(reference),groups)
+    g, h = findfirst(isequal(group),groups), findfirst(isequal(reference),groups)
     !isnothing(g) && !isnothing(h) && g!=h || throw(ArgumentError("select two distinct modeled groups"))
+    estimand in (:population_mean,:cohort_mean) ||
+        throw(ArgumentError("choose estimand=:population_mean or :cohort_mean"))
     G = length(groups)
     M = length(r.draws)
     tail = (1-level)/2
-    meta = (;group,reference,level,source_qualified=r.qualification.qualified,n_draws=M)
+    meta = (;group,reference,level,estimand,source_qualified=r.qualification.qualified,n_draws=M)
     if r.method == "joint_posterior"
-        others = filter(!=(d.reference_index),1:G)
-        n_sd_g = Bool(get(d, :equal_sd, false)) ? 1 : G
-        start = length(r.parameter_names)-(G-1)-n_sd_g-length(d.covariate_names)
-        at(s,i) = i==d.reference_index ? 0.0 : s.parameters[start+findfirst(==(i),others)]
-        differences = [at(s,g)-at(s,h) for s in r.draws]
+        if estimand === :cohort_mean
+            gi, hi = findall(==(g),d.group_index), findall(==(h),d.group_index)
+            differences = [mean(view(s.theta,gi)) - mean(view(s.theta,hi)) for s in r.draws]
+        else
+            others = filter(!=(d.reference_index),1:G)
+            n_sd = get(d,:equal_sd,false) ? 1 : G
+            start = length(r.parameter_names)-length(others)-n_sd-length(d.covariate_names)
+            at(s,i) = i==d.reference_index ? 0.0 : s.parameters[start+findfirst(==(i),others)]
+            differences = [at(s,g)-at(s,h) for s in r.draws]
+        end
+        # Portable bundles may interleave chains. Restore iteration order before assessing precision.
+        order = sortperm(r.draws; by=s->(s.chain,s.iteration))
+        sorted = view(r.draws, order)
+        chains = getproperty.(sorted,:chain)
+        ids = unique(chains)
+        lengths = [count(==(id),chains) for id in ids]
+        spacing = unique(sorted[i].iteration - sorted[i-1].iteration for i in 2:length(sorted)
+                         if chains[i] == chains[i-1])
+        precision = if allequal(lengths) && length(spacing) <= 1
+            row = only(B._posterior_mcse_rows(reshape(differences[order],:,1),["group difference"],
+                length(lengths);probabilities=(tail,1-tail),parameter_space=:model))
+            (;mean_mcse=row.mean_mcse,lower_mcse=first(row.quantiles).mcse,
+              upper_mcse=last(row.quantiles).mcse,mcse_status=row.mcse_status)
+        else
+            status = allequal(lengths) ? :irregular_iterations : :unequal_chain_lengths
+            (;mean_mcse=missing,lower_mcse=missing,upper_mcse=missing,mcse_status=status)
+        end
         return (;meta...,method=:joint_posterior,estimate=mean(differences),
-                lower=quantile(differences,tail),upper=quantile(differences,1-tail))
+                lower=quantile(differences,tail),upper=quantile(differences,1-tail),precision...)
     end
+    estimand === :population_mean || throw(ArgumentError("the finite-cohort posterior contrast requires joint Bayesian plausible values"))
     M >= 2 || throw(ArgumentError("Rubin pooling needs at least two imputations"))
     X = hcat(Float64.(d.group_index .== permutedims(collect(1:G))),
              Float64[d.covariates[p][k] for p in eachindex(d.people), k in eachindex(d.covariate_names)])

@@ -15,7 +15,7 @@ end
     @test BayesianMGMFRM._binding_doc(BayesianMGMFRM, :plausible_values) !== nothing
     @test BayesianMGMFRM._binding_doc(BayesianMGMFRM, :GlassBox) !== nothing
     @test BayesianMGMFRM._binding_doc(BayesianMGMFRM, :Legacy) !== nothing
-    @test BayesianMGMFRM._binding_doc(BayesianMGMFRM.Experimental, :joint_rating_spec) !== nothing
+    @test BayesianMGMFRM._binding_doc(BayesianMGMFRM.Models, :joint_rating_spec) !== nothing
     @test BayesianMGMFRM._binding_doc(BayesianMGMFRM.StanAdapter, :fit_stan) !== nothing
     @test length(BayesianMGMFRM._root_api_contract().layer1_practitioner) == 41
     @test length(names(BayesianMGMFRM)) == 42
@@ -165,6 +165,7 @@ end
                 "AGENTS.md",
                 "ROADMAP.md",
                 "docs/internal/software-comparison.md",
+                "docs/history/development-notes.md",
                 "docs/src/assets/visual-guide/mgmfrm-rater-comparison.svg",
                 "examples/reports/explanatory-diagnostics/sensitivity.json",
                 "test/fixtures/local_dependence_pilot_batch_execution_harness.json",

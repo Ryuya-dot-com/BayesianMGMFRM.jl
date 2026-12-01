@@ -6,7 +6,7 @@ Only the fitting route starts MCMC. Keep the same performance identity when
 linking time points; a new performance from the same person is a different object.
 
 Did a judge become harsher when judging the same performances over time?
-`BayesianMGMFRM.Experimental.RaterDrift` checks a scalar random-walk (RW1)
+`BayesianMGMFRM.Models.RaterDrift` checks a scalar random-walk (RW1)
 rating design, fits RW1 and matched static models, and reviews their saved reports. It preserves the
 reference, prior, uncertainty and numerical warnings of the original analysis.
 
@@ -14,7 +14,7 @@ This entry provides **input checking, four-chain fitting, native
 restoration, computed reports and descriptive static/RW1 comparison**. Changing
 the planned contrasts and prediction are not yet provided. Reading a report does not establish
 coverage, reliable drift detection or a recommended prior. These operations do
-not change the models accepted by `Experimental.fit`.
+not change the models accepted by `Models.fit`.
 
 ## Prepare the rating rows
 
@@ -29,7 +29,7 @@ or evidence about drift:
 
 ```julia
 using BayesianMGMFRM
-drift = BayesianMGMFRM.Experimental.RaterDrift
+drift = BayesianMGMFRM.Models.RaterDrift
 
 rows = [
     (event_id="e1", performance="recording-A", rater="judge-A", time="2024", score=1),
@@ -74,6 +74,86 @@ rank calculations are intended for small input designs and do not assess sample
 size adequacy. Proper priors can yield a posterior for an unlinked design;
 that does not establish likelihood identification.
 
+## Daily severity in published essay ratings
+
+In Uto's public dataset, 15 judges scored 134 essays over four days. A
+native Julia reanalysis of all 2,010 ratings used the published daily
+innovation prior. For judge 4, the posterior mean change from day 2 to
+day 3 was +0.381 severity units. The rounded means in Table 9 imply +0.38.
+The Julia 95% credible interval for the within-draw change was
+[−0.015, +0.897]. Thus the mean trajectory shows a rebound, with uncertainty
+about its direction. Across the 135 daily severities, category steps and
+innovation SDs, 70 Julia means rounded to the published value and the
+largest absolute difference was about 0.035. These figures describe reproduction
+on the essay data. The scoring-block study below evaluates recovery of a
+known change under a different schedule. [Uto (2023), Table 9](https://pmc.ncbi.nlm.nih.gov/articles/PMC10615980/)
+
+## Fit scoring blocks in Stan
+
+`GlassBox.stan_code(model)` and `GlassBox.stan_data(model)` export the paired
+program and data for the scalar RW1 or its matched static model. The Stan
+program uses the same raw coordinate order as Julia: recording locations,
+judge states (innovations after the initial state for a noncentered RW1),
+free category steps, and log innovation SDs for the RW1. Its
+`severity[r,t]` output reconstructs each judge's severity in each block.
+
+With a locally configured CmdStan, run this example from the package root:
+
+```sh
+julia --project=. examples/rater_drift_stan.jl speech-stan-run
+```
+
+Two judges score the same four recordings in five equally spaced blocks. A
+model recording is played between blocks three and four. The example checks
+that each judge's pre/post contrast is linked, then calls
+`StanAdapter.fit_stan` with four chains. The new directory holds the source,
+data, chain CSV files and a native `StanAdapter.Fit`. Reopen `speech.jls`
+with `load_fit` in the same Julia environment. The saved judge/block labels
+let you calculate the change directly:
+
+```julia
+fitted = load_fit("speech-stan-run/speech.jls")
+change = contrast(fitted; left="judge-1/after_audio", right="judge-1/before_audio")
+change.result.mean, change.result.lower, change.result.upper
+change.result.precision    # mean and interval endpoint Monte Carlo errors
+change.qualification
+```
+
+The example sets `innovation_log_sd_mean=-2.0`. For each judge, the prior
+median of the SD of a one-block change is therefore `exp(-2) ≈ 0.135` on the
+severity scale. Uto selected this value for transitions between **days** of
+essay scoring. Using it per speech-scoring block is an explicit assumption.
+In the original study, the estimated daily SDs of the ten ordinary judges
+ranged from 0.10 to 0.37. [Uto (2023), Tables 7 and 9](https://doi.org/10.3758/s13428-022-01997-z)
+
+The scores are artificial. The contrast describes the change across the two
+blocks under RW1. A distinct effect of playing the model recording would
+require an exposure term and a design that separates its timing from ordinary
+drift. The current estimation tier is Experimental.
+
+In a simulation of 200 independent panels, three judges scored the same
+four or twelve recordings in five blocks. One judge became more lenient
+through block 3, then 0.38 severity units harsher in block 4. With twelve
+recordings and the published prior, 199 of 200 rebound contrasts passed
+the numerical checks. The mean estimate was +0.081, and 117 of 200
+equal-tailed 95% intervals covered the true change (58.5%, 95% Monte
+Carlo interval 51.6–65.1%). Widening the prior to median innovation SD
+0.4 increased the mean estimate to +0.149 and coverage to 177/200
+(88.5%, 83.3–92.2%). Only 1/200 and 2/200 intervals, respectively, lay
+entirely above zero. Under each prior, only one panel showed both the early
+decline and the rebound with intervals excluding zero in the correct directions.
+For the stable judge every block 4 minus block 3 interval included zero.
+An interval spanning zero therefore gives little assurance that the judge's
+severity stayed constant in this design.
+
+The quantity being reported also matters. For that same judge, the original
+prior and twelve recordings, the block 3 severity interval covered its true
+level in 189/200 panels. Its mean width was 1.20 severity units. The block 5
+minus block 1 interval covered the true net change (+0.02) in 200/200 panels.
+Both quantities can therefore have high coverage even when the brief +0.38
+rebound between them is hard to estimate. Choose the contrast that matches
+the scoring decision before interpreting a plotted trajectory.
+
 ## Fit and retain the chains
 
 Choose the innovation prior, reference, fixed-panel weights, credible mass,
@@ -110,7 +190,7 @@ receipt = drift.save_report("rw1-report.json", saved)
 near its prior mean. It accepts explicit `initial_points` when needed. All
 settings are retained in the plan. The fit uses the noncentered RW1 target and
 four serial diagonal-metric ForwardDiff NUTS chains; it does not use the generic
-`Experimental.fit` method. A new output directory is required.
+`Models.fit` method. A new output directory is required.
 
 `fit` writes each returned chain before validating it and preserves a failure
 record if a chain fails. Earlier completed chains remain available. There is no
@@ -305,17 +385,17 @@ or show growth in different contestants across years.
 ## Help
 
 ```@docs
-BayesianMGMFRM.Experimental.RaterDrift.contract
-BayesianMGMFRM.Experimental.RaterDrift.model
-BayesianMGMFRM.Experimental.RaterDrift.design_review
-BayesianMGMFRM.Experimental.RaterDrift.prepare
-BayesianMGMFRM.Experimental.RaterDrift.fit
-BayesianMGMFRM.Experimental.RaterDrift.load_fit
-BayesianMGMFRM.Experimental.RaterDrift.summarize
-BayesianMGMFRM.Experimental.RaterDrift.compare
-BayesianMGMFRM.Experimental.RaterDrift.load_report
-BayesianMGMFRM.Experimental.RaterDrift.report
-BayesianMGMFRM.Experimental.RaterDrift.trajectory
-BayesianMGMFRM.Experimental.RaterDrift.save_report
-BayesianMGMFRM.Experimental.RaterDrift.plot_trajectory
+BayesianMGMFRM.Models.RaterDrift.contract
+BayesianMGMFRM.Models.RaterDrift.model
+BayesianMGMFRM.Models.RaterDrift.design_review
+BayesianMGMFRM.Models.RaterDrift.prepare
+BayesianMGMFRM.Models.RaterDrift.fit
+BayesianMGMFRM.Models.RaterDrift.load_fit
+BayesianMGMFRM.Models.RaterDrift.summarize
+BayesianMGMFRM.Models.RaterDrift.compare
+BayesianMGMFRM.Models.RaterDrift.load_report
+BayesianMGMFRM.Models.RaterDrift.report
+BayesianMGMFRM.Models.RaterDrift.trajectory
+BayesianMGMFRM.Models.RaterDrift.save_report
+BayesianMGMFRM.Models.RaterDrift.plot_trajectory
 ```

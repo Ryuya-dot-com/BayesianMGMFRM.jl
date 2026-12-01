@@ -7,7 +7,7 @@ if abspath(PROGRAM_FILE)==abspath(@__FILE__) && (isempty(ARGS) || ARGS==["--help
 end
 using BayesianMGMFRM
 length(ARGS)==1 || error("Pass one trusted Correlated3D native fit path")
-C=BayesianMGMFRM.Experimental.Correlated3D
+C=BayesianMGMFRM.Models.Correlated3D
 result=C.load_result(only(ARGS))
 report=C.report(result)
 println(report.result.posterior)

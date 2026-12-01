@@ -2,8 +2,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 This is a reference for readers who have seen the
 [worked probability example](rating-model-theory.md). Code using `spec` or a fit
@@ -25,7 +24,7 @@ configuration.
 Fitting supports one-dimensional MFRM/RSM/PCM, fixed-coefficient
 multidimensional MFRM, scalar GMFRM with item discrimination × rater consistency,
 and fixed-Q confirmatory MGMFRM with `dimensions >= 1`. Fixed-coefficient MFRM
-uses independent abilities by default; `Experimental.correlated(spec)` explicitly
+uses independent abilities by default; `Models.correlated(spec)` explicitly
 selects population correlation for two between-item dimensions. See
 [Correlated ability dimensions](experimental.md#Correlated-ability-dimensions)
 for its priors, coordinate transformation and fitting constraints.
@@ -86,8 +85,8 @@ These routes must be distinguished before assigning priors:
 | Primary `0.2.0-DEV` scalar `mfrm_spec(...; prior = :default)` (`identification = :isometric`) | Item difficulties, rater severities, and shared/item-owned steps sum to zero via orthonormal Helmert bases; person locations centered around estimated `population_mean` ``\mu_\theta`` with estimated SD `residual_sd[person]` ``\sigma_\theta``. | Exact label-permutation-invariant equal marginal prior SD (`1.0` logit) on every constrained facet and step coordinate; ``\mu_\theta \sim \mathcal{N}(0, 2.5)`` and ``\sigma_\theta \sim \mathrm{LogNormal}(0, 0.5)``. |
 | Reference-coded scalar `family=:mfrm`, `BayesianMGMFRM.Legacy.MFRMPrior` (`identification = :reference`) | First item and rater levels fixed at zero; person locations free; shared RSM or item-owned PCM steps sum to zero. | Independent zero-centered normals on free coordinates. Fixed reference coordinates have no prior density. The final step is minus the sum of the free steps. |
 | Fixed-coefficient multidimensional MFRM, `BayesianMGMFRM.Legacy.MFRMPrior` | Active Q coefficients one; rater severities sum to zero; item and person locations prior-anchored; item-owned PCM steps. | Independent free-coordinate normals, including R-1 free severities. The reconstructed rater and step need not have the same variance as free entries. |
-| The preceding route with `Experimental.ExchangeablePrior` | Same likelihood and constraints. | A normalized exchangeable centered rater prior replaces the free-rater prior. Item, ability and free-step priors retain their previous meanings. |
-| D1 `Experimental.slope_restriction` with both slope types `:fixed_one` and exchangeable `NormalizedMGMFRMPrior`, optionally `MeanProfilePrior` | Rater severities and item-owned steps sum to zero; item and person locations remain free; the raw response equation retains 1.7. | Centered exchangeable normal rater and step residuals; independent person/item normals. Mean profiles add fixed item/step means. This prior is distinct from scalar `BayesianMGMFRM.Legacy.MFRMPrior`. |
+| The preceding route with `Models.ExchangeablePrior` | Same likelihood and constraints. | A normalized exchangeable centered rater prior replaces the free-rater prior. Item, ability and free-step priors retain their previous meanings. |
+| D1 `Models.slope_restriction` with both slope types `:fixed_one` and exchangeable `NormalizedMGMFRMPrior`, optionally `MeanProfilePrior` | Rater severities and item-owned steps sum to zero; item and person locations remain free; the raw response equation retains 1.7. | Centered exchangeable normal rater and step residuals; independent person/item normals. Mean profiles add fixed item/step means. This prior is distinct from scalar `BayesianMGMFRM.Legacy.MFRMPrior`. |
 
 ### Isometric Helmert 1D MFRM (`prior = :default`) and why over-anchoring biases off-target panels
 
@@ -148,23 +147,162 @@ for analysis selection and the distinction between transformed samples and a ref
 
 ## Generalized Partial-Credit and Multidimensional Structure
 
-The guarded scalar GMFRM kernel follows Uto and Ueno (2020), Eq. 9. Its
-multiplier is `alpha_i * alpha_r`; that original equation does not include a
-fixed `1.7` factor. Uto (2021), Eq. 4 restates the scalar model with `1.7`,
-whereas the multidimensional Eq. 6 below also uses `1.7`. The implementation
-keeps the original 2020 scalar convention and the 2021 multidimensional
-convention explicit in `category.source_scale_contract` and exposes four
-top-level structural fields on `model_family_contract(spec)`:
+The guarded scalar GMFRM implements the **printed Eq. 9** of Uto and Ueno
+(2020), with multiplier `alpha_i * alpha_r` and rater-owned steps. The same
+article's Appendix (p. 493) multiplies these slopes by **1.7** in both the Stan
+sampling statement and the generated pointwise log likelihood. The package
+defaults to **1.0** for the 2020 scalar route and also implements the Appendix multiplier. The distinct 2021 multidimensional
+Eq. 6 uses 1.7 and item-owned steps, as does its published Stan implementation.
+[2020 paper and Appendix](https://doi.org/10.1007/s41237-020-00115-7) ·
+[2021 paper](https://doi.org/10.1007/s41237-021-00144-w) ·
+[2021 author code](https://github.com/AI-Behaviormetrics/Multidimensional-GMFRM/blob/master/mult_gmfrm_uto.stan)
+
+The 2020 scalar study asked how well a person's ability could be measured when
+raters differed in severity, consistency and use of the rating categories.
+In its simulations, allowing both rater-specific slopes and category steps
+gave the best performance when low consistency and restricted category use
+occurred together (Tables 5–6). In the peer-assessment study, the authors
+also compared how well ability estimates agreed across subsets of ratings
+(Table 10). They identified using the model to select or flag raters as
+future work. [Uto and Ueno (2020), Sections 8–10](https://doi.org/10.1007/s41237-020-00115-7)
+
+The family contract records the selected equation in
+`category.source_scale_contract` and exposes the following structural fields.
 
 | Family | `logit_scale` | `step_owner` | `loading_scope` | Adjacent-category log odds |
 | --- | --- | --- | --- | --- |
 | Scalar MFRM (`family = :mfrm`) | `1.0` | `:global` or `:item` | `:unit_slope` | ``\theta_p - \beta_i - \beta_r - d_{ik}`` |
-| Scalar GMFRM (`family = :gmfrm`) | `1.0` | `:rater` | `:entire_linear_predictor` | ``\alpha_i \alpha_r (\theta_p - \beta_i - \beta_r - d_{rk})`` |
+| Scalar GMFRM (`family = :gmfrm`) | Positive finite `L`, default `1.0` | `:rater` (default) or `:global` | `:entire_linear_predictor` | ``L\,\alpha_i \alpha_r (\theta_p - \beta_i - \beta_r - d_{rk})`` |
 | Fixed-Q MGMFRM (`family = :mgmfrm`) | `1.7` (`1.0` optional in `ScaleIdentifiedMGMFRMPrior`) | `:item` | `:ability_only` (`rater_consistency_scope = :entire_linear_predictor`) | ``L\,\alpha_r \left(\sum_{d=1}^{D} a_{id}\theta_{pd} - \beta_i - \beta_r - d_{ik}\right)`` |
 
 Direct numerical comparison of discrimination parameters across those families
 therefore requires a predeclared scale and structural harmonization rather than
 an implicit comparison.
+
+For a `FacetData` object, the two choices are independent. The default
+`thresholds=:partial_credit` estimates one centered step vector per rater as
+in the 2020 model. The restriction `thresholds=:rating_scale` replaces
+`d[r,k]` with a single `d[k]` shared across all raters and items. With five
+categories these choices estimate three free steps per rater or three in
+total. Both keep separate rater severities and consistency slopes. Choose
+`source_logit_scale=1` for printed Eq. 9, `1.7` for its Appendix multiplier,
+or a custom positive finite value. The package prior applies once to each
+free coordinate. Fit metadata records the multiplier and step owner.
+
+```julia
+spec = mfrm_spec(data; family=:gmfrm, discrimination=:rater, source_logit_scale=1.7)
+result = fit(spec)  # Julia NUTS; use backend=:cmdstan for CmdStan
+BayesianMGMFRM.fit_metadata(result).logit_scale
+```
+
+With the matching R wrapper, use `fit_mgmfrm(..., model = "gmfrm", logit_scale = 1.7)`
+and omit `slope` for this two-slope specification. Set `steps = "global"` to
+share steps or `steps = "rater"` to use the original rater-specific structure.
+
+In a paired CmdStan stress test, 50 panels of 30 people, five items and ten
+raters each provided three versions of the same ratings. Using the Appendix
+prior on the full model and its shared-step restriction, the following
+differences concern repeat ratings for the same people, items and raters.
+
+| Perturbation among ten raters | Repeat-rating KL difference at L=1, rater steps minus shared steps (95% Monte Carlo interval) | At L=1.7 |
+| --- | --- | --- |
+| Four inconsistent raters | +0.0018 (+0.0008, +0.0028) | +0.0017 |
+| Four raters restricting category use | −0.0550 (−0.0589, −0.0511) | −0.0552 |
+| Two of each | −0.0250 (−0.0277, −0.0223) | −0.0252 |
+
+Negative differences favor rater-specific steps. Under restricted category
+use at L=1, both choices recovered standardized abilities similarly (RMSE
+0.1781 with rater-specific steps, 0.1788 with shared steps). On the generating
+ability scale, RMSE was 0.2841 and 0.2426, respectively, and 95% coverage was
+87.3% and 94.3%. All fits contributed to those averages. Only 46/50 and 12/50,
+respectively, met the joint numerical criterion. The predictive difference
+kept its direction in the eleven pairs where both fits qualified.
+
+In the mixed condition, using the package default priors and rater steps,
+raising L from 1 to 1.7 changed repeat-rating KL from 0.0374 to 0.0375, while
+raw ability RMSE rose from 0.2665 to 0.3283 and coverage fell from 90.8% to
+82.6%. Across the 800 fits, 458 met every numerical criterion (rank R-hat,
+bulk and tail ESS, E-BFMI, divergences and tree depth). There were no retained
+divergences or depth hits. The simulations used a unit-slope baseline with
+common steps before the score perturbations, and both coefficient settings
+used the same numeric priors.
+
+For the 2020 scalar equation, write the multiplier as `L * a_i * c_r`.
+At fixed parameter values, the probabilities at `L = 1.7` are proportional to
+the unit-scale probabilities raised to the power 1.7. This concentrates mass
+on the most probable categories. If the rater slopes are free, replacing `L = 1` by `L = 1.7` and dividing
+every `c_r` by 1.7 yields identical conditional category probabilities. To
+preserve the Bayesian model, the prior on each log rater slope must also move
+by `-log(1.7)`. Using the same numeric priors in the two fits changes the prior
+on effective discrimination. This conversion is specific to the free
+rater-slope parameterization.
+
+In a paired CmdStan simulation, 200 datasets generated at `L = 1` each had
+60 people, four items and six raters. Fitting both coefficients with the same
+numeric priors reduced the mean RMSE of the effective rater multiplier
+(`L * c_r`) from 0.2324 at `L = 1` to 0.1992 at `L = 1.7`.
+Coverage of its 95% interval fell from 196/200 to 185/200 for the lowest
+generating slope and rose from 173/200 to 196/200 for the highest.
+Expected-score RMSE on held-out person–rater pairings was 0.2894 and
+0.2893 points on the 0–4 scale. Whole-fit sampling diagnostics passed in
+172/200 and 141/200 datasets, respectively.
+
+Five further scenarios each used 50 independent datasets and four chains per
+fit. A three-rater design used generating coefficient 1.7. Two-rater designs
+and three-rater designs with wider rater slopes (0.22–2.80) each used both
+generating coefficients. With the same numeric priors, fitting at 1.7 reduced
+mean effective rater RMSE in every scenario. The change in held-out
+expected-score RMSE ranged from −0.0018 to +0.0025 points. With wide slopes
+generated at 1.0, the lowest slope's 95% interval covered truth in 47/50
+datasets at 1.0 and 35/50 at 1.7. With wide slopes generated at 1.7, only
+12/50 and 8/50 fits passed all numerical checks. Inspect diagnostics for
+the selected fit before interpreting its intervals.
+
+For a prior sensitivity check on this scalar model, vary
+`BayesianMGMFRM.Models.GeneralizedPrior(log_consistency_sd=...)` in the
+`prior` argument to `fit(spec)`. This SD controls the
+spread of the **log rater slope**. Section 7.1 of the 2020 paper specifies
+SD 1.0 for both the log task discrimination and the log rater consistency.
+The package defaults to SD 0.50 for both on the free coordinates. The package
+sensitivity study below held item log-slope SD at 0.50 throughout.
+For an exact Appendix comparison, also specify the measure and constraints.
+On p. 493 the Stan program treats the free discriminations as positive
+parameters. It applies lognormal density to every item discrimination,
+including the first one determined by the product constraint. The normal
+densities on item difficulty and category steps also include the reconstructed
+values. The package's `GeneralizedPrior` assigns independent normal densities
+to the free coordinates and reconstructs the last item. Setting its two log
+SDs to 1.0 matches the stated SDs while giving a different joint prior.
+At SD 0.30, 0.50 and 0.80, the central 95%
+prior intervals for the effective multiplier are approximately
+`L × [0.56, 1.80]`, `L × [0.38, 2.66]` and `L × [0.21, 4.80]`. The item log-slope
+SD can be set separately with `log_discrimination_sd`.
+
+The 500 fits above clarify which estimates mixed slowly. Of the 183 fits
+with a whole-fit warning, 180 had a warning on at least one rater severity.
+All item and rater slopes passed the parameter-level R-hat and ESS checks.
+Ability and rater severity enter the predictor through their difference,
+so their shared location is informed by the priors. Inspect the diagnostics
+for the absolute locations and for the particular contrasts you report.
+In these fits the severity contrast between the two endpoint raters passed
+in all 500. Individual slope intervals still showed prior-sensitive coverage.
+
+For example, when the generating coefficient was 1.0 and true rater slopes
+ranged from 0.22 to 2.80, fitting at 1.7 with log rater slope SDs of 0.30,
+0.50 and 0.80 covered the lowest slope in 0, 35 and 48 of the same 50
+datasets. Its mean signed bias was +0.256, +0.095 and +0.016, respectively.
+Coverage of the largest slope was 49, 48 and 48 of 50. When interpreting an
+individual slope, compare its posterior interval and its prior range on the
+effective scale `L * c_r`. Prediction for held-out ratings answers a
+different question.
+
+The earlier `gmfrm_r3` 200-dataset study used a distinct one-dimensional
+specification with adjacent log odds `c_r * (theta_p - b_i - s_r - d_ik)`.
+It fixed item slopes at one, used item-owned steps and constrained the geometric
+mean of the rater slopes to one. This is a unit-scale specialization of the
+response structure in the 2021 Eq. 6. Its estimated ability mean and SD and
+its constrained log-slope prior are package choices. The study describes
+recovery for that specification.
 
 ### Read model parameters and effective slopes
 
@@ -184,7 +322,7 @@ it does not absorb the fixed response multiplier into loadings or consistency.
 The direct parameter list retains its existing scope; reconstructed category
 steps are also available in model-coordinate report/plot views.
 
-The slope rows describe `a_i*c_r` for scalar GMFRM and `1.7*a_id*c_r` for MGMFRM.
+The slope rows describe `L*a_i*c_r` for scalar GMFRM and `1.7*a_id*c_r` for MGMFRM.
 They differentiate the **adjacent-category log odds** with respect to one unit
 of the named ability, holding other ability components fixed. Each product is
 computed within a stored joint draw, so its mean/interval is not a product of
@@ -214,8 +352,7 @@ The related constants `1.7` and `1.702` have different contractual roles.
 `1.702` is the conventional minimax scaling constant used to approximate a
 normal-ogive response curve with a logistic curve; `1.7` is its commonly
 rounded form and is the literal value printed in Uto (2021), Eqs. 4 and 6.
-Consequently, the source-reproduction likelihood uses exactly `1.7`, not
-`1.702`. The family contract records `1.702` only as
+The 2021 Eq. 6 likelihood uses the published literal `1.7`. The family contract records `1.702` only as
 `normal_ogive_minimax_reference_constant`. Changing the executable constant
 would define a new likelihood version and require regenerated reference
 results; it is not a numerical-precision correction to the current source
@@ -305,9 +442,9 @@ one-dimensional restriction. It has adjacent-category log odds
 =1.7\,\alpha_r(\alpha_i\theta_p-\beta_i-\beta_r-d_{ik}).
 ```
 
-This is **not** the package's scalar `family=:gmfrm` equation, whose log odds
-are `alpha_i * alpha_r * (theta_p - beta_i - beta_r - d_rk)`.
-Besides the fixed 1.7 multiplier, the models differ in step owner and whether
+The scalar `family=:gmfrm` log odds are
+`L * alpha_i * alpha_r * (theta_p - beta_i - beta_r - d_rk)`.
+At either scalar multiplier, the two models differ in step owner and whether
 item discrimination multiplies locations and steps. Comparing those two named
 families is possible, but does not isolate dimensionality.
 
@@ -416,8 +553,8 @@ a narrow log-loading prior forces ``a_{id}`` upward toward `1.0` and absorbs
 the discrepancy by shrinking posterior person draws ``\theta_{pd}``, producing
 severe interval undercoverage even when HMC diagnostics pass.
 
-`Experimental.ScaleIdentifiedMGMFRMPrior` (compiled via
-`Experimental.scale_identified_target(spec; ...)`) separates **dimension spread**
+`Models.ScaleIdentifiedMGMFRMPrior` (compiled via
+`Models.scale_identified_target(spec; ...)`) separates **dimension spread**
 ``\sigma_{\theta_d}`` (`ability_sd[dim=d]`) from **within-dimension relative
 item sensitivity** ``\tilde{a}_{id}`` (`loading[i, dim=d]`):
 

@@ -98,7 +98,7 @@ checks=@testset "Fixed-coefficient MFRM prediction report workflow" begin
     @test_throws ArgumentError fit_report(short;reportopts...,opts...,on_section_error=:throw)
     @info "Checking the changed shared accessor on both recorded MGMFRM types"
     r=F.synthetic_record(F.target())
-    for existing in (normalized_fixture(r),B.Experimental.CorrelatedMGMFRMFit(r;expected_identity=r.target_identity))
+    for existing in (normalized_fixture(r),B.Models.CorrelatedMGMFRMFit(r;expected_identity=r.target_identity))
         eids=string.(1:r.spec.data.n)
         report=fit_report(existing;reportopts...,dataset_id="unchanged",observation_ids=eids,include_waic=true,include_loo=true)
         original=B.prediction_criteria(existing;dataset_id="unchanged",observation_ids=eids)
@@ -110,7 +110,7 @@ checks=@testset "Fixed-coefficient MFRM prediction report workflow" begin
         for backend in ("julia112/advancedhmc-true","cmdstan/cmdstan-true")
             path=joinpath(historical_root,backend,"samples.jls");before=read(path)
             record=open(deserialize,path)
-            fit=B.Experimental.ExchangeableMFRMFit(record;expected_identity=record.target_identity)
+            fit=B.Models.ExchangeableMFRMFit(record;expected_identity=record.target_identity)
             historical=B._read_json_dict(joinpath(historical_root,backend,"result.json"),"historical sample receipt")
             @test bytes2hex(sha256(before))==historical["file_sha256"]
             ids=string.(1:fit_metadata(fit).n_observations)

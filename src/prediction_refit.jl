@@ -80,7 +80,7 @@ end
     prediction_refit_plan(model, plan; prior, dataset_id, observation_ids)
 
 Prepare all K-fold training requests without sampling. `model` is a `FacetSpec`,
-supported `Experimental.correlated(spec)` model or `Experimental.slope_restriction`
+supported `Models.correlated(spec)` model or `Models.slope_restriction`
 model; `prior` is explicit. The slope restriction retains its fixed/estimated
 coefficient policies and requires its admitted normalized prior.
 The existing K-fold partition and known-level checks run before any request is
@@ -88,7 +88,7 @@ returned. Model, Q, dimension names, prior and supported covariance are retained
 Persistent unique rating IDs are supplied in the source specification's row order.
 
 Each `folds` entry exposes `model` and `prior` for `fit` (scalar MFRM) or
-`Experimental.fit` (other supported models), and is bound to the full source,
+`Models.fit` (other supported models), and is bound to the full source,
 split, training target and heldout order. Use `prediction_fold_observations`
 to score its independently fitted training result. No full-data fit, posterior
 initialization, backend choice or sampler control is inferred. Specify priors

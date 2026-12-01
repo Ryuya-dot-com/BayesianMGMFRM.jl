@@ -23,13 +23,13 @@ q_matrix = Bool[1 0; 1 0; 0 1; 0 1]
 dimension_labels = ["reasoning", "communication"]
 spec = mfrm_spec(data; family = :mfrm, dimensions = 2, q_matrix, dimension_labels,
     thresholds = :partial_credit, validation_report = validation)
-prior = "--exchangeable" in ARGS ? BayesianMGMFRM.Experimental.ExchangeablePrior(
+prior = "--exchangeable" in ARGS ? BayesianMGMFRM.Models.ExchangeablePrior(
     person_sd = 0.7, rater_kernel_sd = 0.4, item_sd = 0.6, step_sd = 0.5) :
     MFRMPrior(person_sd = 0.7, rater_sd = 0.4, item_sd = 0.6, step_sd = 0.5)
 println("Prior: ", prior)
 println("Experimental multidimensional MFRM: Q coefficients and rater consistency fixed at one; unit logits.")
 correlated = "--correlated" in ARGS
-model = correlated ? BayesianMGMFRM.Experimental.correlated(spec; lkj_eta = 2) : spec
+model = correlated ? BayesianMGMFRM.Models.correlated(spec; lkj_eta = 2) : spec
 println(correlated ? "Population correlation estimated with an LKJ(2) prior." : "Latent correlation fixed to identity.")
 println("Person/item locations anchored by zero-centered priors.")
 println("Q rows: ", data.item_levels, "; dimensions: ", dimension_labels)
@@ -39,7 +39,7 @@ output_dir = mktempdir(mkpath("results/multidimensional_mfrm"); prefix = "$(back
 backend_options = backend === :cmdstan ?
     (; cmdstan_cache_dir = joinpath(output_dir, "cmdstan-build")) : (;)
 println("Output directory: ", relpath(output_dir))
-prior_check = BayesianMGMFRM.Experimental.prior_predictive_check(model;
+prior_check = BayesianMGMFRM.Models.prior_predictive_check(model;
     prior, ndraws = 1000, rng = MersenneTwister(42))
 println("Prior-implication status: ", prior_check.implication_diagnostics.flag)
 display(prior_check.parameter_summary)
@@ -54,7 +54,7 @@ end
 println("Review prior scales and score implications before interpreting a fit.")
 "--prior-only" in ARGS && exit(0)
 println("Short demonstration: 50 warmup + 50 retained draws per chain; not sufficient for inference.")
-fit_result = BayesianMGMFRM.Experimental.fit(model; backend, prior,
+fit_result = BayesianMGMFRM.Models.fit(model; backend, prior,
     ndraws = 50, warmup = 50, chains = 2, seed = 20260915, backend_options...)
 println(fit_result)
 check = diagnostics(fit_result)

@@ -2,8 +2,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 The reference is split by workflow area for easier navigation.
 
@@ -15,8 +14,8 @@ they complement those explanations.
 
 In Julia, load the package and type `?BayesianMGMFRM` for the entry workflow,
 `?FacetData` for data input or `?fit` for fitting. Specialized fitting
-has separate help: `?BayesianMGMFRM.Experimental.fit`. In a script or notebook,
-use `@doc BayesianMGMFRM.Experimental.fit` instead of REPL `?` syntax.
+has separate help: `?BayesianMGMFRM.Models.fit`. In a script or notebook,
+use `@doc BayesianMGMFRM.Models.fit` instead of REPL `?` syntax.
 See [Julia help and executable examples](learning-guide.md#Use-Julia-help-and-examples)
 for the distinction between reading documentation and running a script.
 
@@ -57,7 +56,7 @@ operations. Multi-worker checkpointing is a model-specific option, not a
 required step in an ordinary analysis:
 
 1. **Specify & Inspect Design:** `FacetData`, `validate_design`,
-   `design_summary`, `mfrm_spec`, `Experimental.joint_rating_spec`, `with_options`
+   `design_summary`, `mfrm_spec`, `Models.joint_rating_spec`, `with_options`
 2. **Check Priors & Simulate:** `prior_draw`, `simulate`, `prior_predictive_check`
 3. **Fit & Checkpoint:** `fit` (plus multi-worker `prepare_fit`,
    `run_chain_worker`, `worker_status`, `collect_fit`, `progress_snapshot`)

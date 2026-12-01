@@ -2,7 +2,7 @@ module NormalizedMGMFRMExample
 
 using BayesianMGMFRM, Random
 using BayesianMGMFRM.Legacy
-const E = BayesianMGMFRM.Experimental
+const E = BayesianMGMFRM.Models
 
 function print_help(io)
     println(io, """

@@ -2,8 +2,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 For a first analysis, use `mfrm_spec(ratings; ..., prior = :default)`,
 `validate_design` and `design_summary`; then consult individual references below
@@ -35,7 +34,7 @@ The public parameter-layout and domain rows report `stability`,
 and constrained parameter names, blocks, transforms, constraints, priors, and
 fixed-Q information. Stable MFRM/RSM/PCM fitting uses `fit(spec)`; the limited
 scalar-GMFRM and fixed-Q confirmatory MGMFRM subsets use
-`BayesianMGMFRM.Experimental.fit(spec)`. A preview layout by itself is not a
+`BayesianMGMFRM.Models.fit(spec)`. A preview layout by itself is not a
 claim that every represented generalized configuration can be fitted.
 
 ```@docs
@@ -122,7 +121,7 @@ simulate
 Load `using BayesianMGMFRM.GlassBox` to bring these Layer-2 inspection functions
 and submodules into scope. They expose exact mathematical contracts, parameter
 charts, facet bases, coordinate bijections, triangular change-of-variables
-Jacobians, analytical or forward-mode gradients, CmdStan data dictionaries, and
+Jacobians, analytical or forward-mode gradients, Stan programs and their data dictionaries, and
 sampler settings across package targets.
 
 ```@docs
@@ -137,6 +136,7 @@ reparameterize_point
 reparameterize_draws
 log_jacobian_to_ncp
 logdensity_and_gradient
+stan_code
 stan_data
 sampler_controls
 ```

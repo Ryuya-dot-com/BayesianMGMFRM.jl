@@ -42,7 +42,7 @@ function _pcm_factor_record(fit, t)
 end
 
 """
-    logprior(fit::Experimental.NormalizedMGMFRMFit; components=:factors)
+    logprior(fit::Models.NormalizedMGMFRMFit; components=:factors)
 
 Inspect normalized scientific Gaussian prior factors for independent D1,
 fixed-one partial-credit `MeanProfilePrior` fits. Returns factor IDs, facet/owner
@@ -84,7 +84,7 @@ function _power_weights(lp, alpha, nchains, max_k; r_eff=nothing, analytic_const
     reff = r_eff === nothing && !constant && S÷nchains >= 8 ?
         MCMCDiagnosticTools.ess(reshape(lr,:,nchains); kind=:tail, split_chains=2)/S : r_eff
     valid = reff !== nothing && isfinite(reff) && reff > 0
-    ps = valid && !constant ? Experimental.StarAssociation._psis_smooth_log_ratios(lr; r_eff=reff) : nothing
+    ps = valid && !constant ? Models.StarAssociation._psis_smooth_log_ratios(lr; r_eff=reff) : nothing
     k = constant ? Inf : ps === nothing ? nothing : ps.pareto_k
     reliable = k !== nothing && isfinite(k) && k < threshold
     weights = ps === nothing ? raw : exp.(ps.norm_log_weights)
@@ -154,7 +154,7 @@ function _power_alternative(reference, alternative, selected, alpha, estimands, 
 end
 
 """
-    prior_sensitivity(fit::Experimental.NormalizedMGMFRMFit; powers, estimands,
+    prior_sensitivity(fit::Models.NormalizedMGMFRMFit; powers, estimands,
         scale, dataset_id, observation_ids, alternatives=Pair[],
         max_pareto_k=0.7, max_mean_mcse=nothing, r_eff=nothing)
 

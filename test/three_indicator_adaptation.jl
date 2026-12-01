@@ -3,7 +3,7 @@ using BayesianMGMFRM, Test, Serialization, JSON3
 using BayesianMGMFRM.GlassBox
 using BayesianMGMFRM.Legacy
 const B=BayesianMGMFRM
-const F=B.Experimental.ThreeIndicator.ConcurrentWorkflow
+const F=B.Models.ThreeIndicator.ConcurrentWorkflow
 const H=B.AdvancedHMC
 import ..ThreeIndicatorConcurrentWorkflowChecks as Fixtures
 function checks()

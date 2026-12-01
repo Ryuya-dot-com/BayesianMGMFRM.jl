@@ -3015,6 +3015,39 @@ function _effective_unit_logit_prior_sd(pr::Prior)
     )
 end
 
+# Support tiers of the scale-identified MGMFRM target (ROADMAP status taxonomy).
+# `:domain_scoped` means supported for estimation inside the design regime that
+# `validate_design(t).domain_scoped_regime` checks before fitting. The
+# 2026-11-29 stress test kept D = 3 out: 43/50 standard three-dimensional fits
+# met the convergence checks with the default budget, below its 45/50 gate.
+const _MGMFRM_DOMAIN_DIMENSIONS = (2,)
+
+"""
+    support_tier(t::Target)
+
+Support tier of a compiled scale-identified target and the reasons for any
+`:experimental` classification. The fixed-Q MGMFRM with `:geometric_mean_one`
+scale identification, additive aggregation and a pure Q matrix is
+`:domain_scoped`: supported for estimation when `validate_design(t)` reports a
+passed `domain_scoped_regime`. `:anchor_item` is in the same tier; its estimates
+depend on the chosen anchor, and `validate_design` warns about that choice.
+The tier states what the package has verified
+for the operation; it is not a recovery, coverage or model-choice guarantee.
+"""
+function support_tier(t::Target)
+    pr = t.prior
+    pr.family_tag === :mgmfrm || return (; status = :experimental,
+        reasons = (:scale_identified_gmfrm_target,))
+    reasons = Symbol[]
+    pr.scale_identification === :prior_only && push!(reasons, :prior_only_scale_identification)
+    pr.aggregation === :additive || push!(reasons, :non_additive_aggregation)
+    isempty(t.cross_items) || push!(reasons, :within_item_cross_loadings)
+    t.D in _MGMFRM_DOMAIN_DIMENSIONS || push!(reasons,
+        t.D == 1 ? :unidimensional_restriction_not_assessed :
+        t.D == 3 ? :three_dimensional_convergence_unresolved : :dimension_count_not_assessed)
+    return (; status = isempty(reasons) ? :domain_scoped : :experimental, reasons = Tuple(reasons))
+end
+
 function contract(t::Target)
     pr = t.prior
     p_measure = (pr.ability_sd_family === :lognormal && pr.latent_correlation === :identity_fixed) ?
@@ -3023,7 +3056,8 @@ function contract(t::Target)
     base_ct = (;
         schema = "bayesianmgmfrm.scale_identified_mgmfrm_contract.v1",
         family = pr.family_tag,
-        status = :experimental,
+        status = support_tier(t).status,
+        support_reasons = support_tier(t).reasons,
         dimensions = t.D,
         dimension_labels = copy(t.dimension_labels),
         logit_scale = pr.logit_scale,
@@ -3117,12 +3151,14 @@ function validate_design(t::Target; min_category_count::Int = 10, min_bridge_ove
     thin_confirmed && push!(reasons, :thin_facet_bridge)
     if t.prior.family_tag === :mgmfrm
         ge2_pure || push!(reasons, :fewer_than_two_pure_items_per_dimension)
-        t.prior.scale_identification === :anchor_item && push!(reasons, :anchor_item_scale_identification_experimental)
         t.D >= 2 && !all_obs_dims && push!(reasons, :person_missing_dimension_coverage)
         t.prior.aggregation === :softmin && !q_struct.compensation_separable_algebraically &&
             push!(reasons, :softmin_cross_items_lack_pure_anchored_persons)
     end
     warns = copy(cr5.warnings)
+    if t.prior.family_tag === :mgmfrm && t.prior.scale_identification === :anchor_item
+        push!(warns, "`:anchor_item` fixes one loading per dimension at 1, so loadings and ability SDs are expressed relative to the chosen anchor and are not label-permutation invariant. A weak anchor places the other relative loadings far from the prior centre; check their sensitivity to `log_loading_sd`.")
+    end
     if !loc_rank.full_rank
         push!(warns, "Generalized location-and-step design matrix is rank deficient (rank $(loc_rank.rank) < $(loc_rank.columns)); dependent columns: $(join(loc_rank.dependent_columns, ", ")).")
     end
@@ -3161,6 +3197,7 @@ function validate_design(t::Target; min_category_count::Int = 10, min_bridge_ove
         label_permutation_invariant = t.prior.scale_identification === :geometric_mean_one,
         prior_asymmetry_detected = t.prior.scale_identification === :anchor_item,
         domain_scoped_regime = domain_scoped,
+        support_tier = support_tier(t),
         effective_model = eff_m,
         spec_validation = t.spec.validation,
     ))
@@ -4754,7 +4791,7 @@ function _jsonsafe_report(rep)
         anc = [_fmt_label(x) for x in rep.contract.anchor_items]
         rep = merge(rep, (; contract = merge(rep.contract, (; anchor_items = anc))))
     end
-    return B.Experimental.JointRatings.W.jsonsafe(rep)
+    return B.Models.JointRatings.W.jsonsafe(rep)
 end
 
 function save_computed(path::AbstractString, rep)

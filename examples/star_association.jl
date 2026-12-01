@@ -1,7 +1,7 @@
 module StarAssociationExample
 
 using BayesianMGMFRM
-const E = BayesianMGMFRM.Experimental
+const E = BayesianMGMFRM.Models
 
 "Prepare a complete artificial example without fitting or generating ratings."
 function inputs()

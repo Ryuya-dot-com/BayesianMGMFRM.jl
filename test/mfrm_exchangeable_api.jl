@@ -93,7 +93,7 @@ end
 @testset "explicit exchangeable prior and public result API" begin
     prior = E.ExchangeablePrior(;SCALES...)
     @test E.ExchangeablePrior(rater_kernel_sd=0.4).person_sd == MFRMPrior().person_sd
-    @test occursin("Experimental.ExchangeablePrior",repr(prior))
+    @test occursin("Models.ExchangeablePrior",repr(prior))
     @test_throws UndefKeywordError E.ExchangeablePrior()
     for name in keys(SCALES), invalid in (0,-1,Inf,NaN,true,"0.4")
         @test_throws ArgumentError E.ExchangeablePrior(;merge(SCALES,NamedTuple{(name,)}((invalid,)))...)

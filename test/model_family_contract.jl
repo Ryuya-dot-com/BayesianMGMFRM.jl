@@ -25,7 +25,7 @@ end
     @test skeleton.status === :stage_0_contract_implemented
     @test !skeleton.conditional_ability_integral
     @test !skeleton.arbitrary_facet_steps_generated_automatically
-    @test length(skeleton.branches) == 11
+    @test length(skeleton.branches) == 12
     @test Set(row.implementation_status for row in skeleton.branches) == Set((
         :stable_supported,
         :guarded_experimental,
@@ -73,8 +73,58 @@ end
         :requires_explicit_harmonization
     @test gmfrm_contract.steps.owner === :rater
     @test gmfrm_contract.steps.n_step_vectors == 2
-    @test gmfrm_contract.support.implementation_status ===
-        :guarded_experimental
+    @test gmfrm_contract.support.implementation_status === :stable_supported
+    @test gmfrm_contract.support.entrypoint == "BayesianMGMFRM.fit(spec)"
+
+    options = (;family=:gmfrm, discrimination=:rater)
+    explicit_unit = mfrm_spec(data; options..., source_logit_scale=1.0)
+    appendix = mfrm_spec(data; options..., source_logit_scale=1.7)
+    @test BayesianMGMFRM.design_identity(explicit_unit; preview=true) == BayesianMGMFRM.design_identity(gmfrm; preview=true)
+    @test BayesianMGMFRM.design_identity(appendix; preview=true) != BayesianMGMFRM.design_identity(gmfrm; preview=true)
+    @test model_family_contract(appendix).category.source_scale_contract === :uto_and_ueno_2020_appendix_uses_1_7
+    @test occursin("1.7", model_equation(appendix).kernel)
+    @test model_family_contract(BayesianMGMFRM._refit_training_spec(appendix, data)).logit_scale == 1.7
+    shared = mfrm_spec(data; options..., thresholds=:rating_scale, source_logit_scale=1.25)
+    @test model_family_contract(with_options(shared)).logit_scale == 1.25
+    @test model_family_contract(with_options(appendix; thresholds=:rating_scale)).logit_scale == 1.7
+    @test model_family_contract(with_options(shared; source_logit_scale=1.0)).logit_scale == 1.0
+    sc = model_family_contract(shared)
+    @test (sc.branch, sc.steps.owner, sc.steps.n_step_vectors) == (:gmfrm_shared_step_gpcm, :global, 1)
+    @test sc.category.source_scale_contract === :user_selected_multiplier
+    @test sc.category.source_scale_constant === nothing
+    @test sc.logit_scale == 1.25
+    @test model_family_contract(BayesianMGMFRM._refit_training_spec(shared, data)).logit_scale == 1.25
+    st = BayesianMGMFRM._gmfrm_promotion_candidate_logdensity(shared)
+    @test BayesianMGMFRM._cmdstan_gmfrm_data(st).step_groups == 1
+    @test length(st.blueprint.blocks[:rater_steps]) == length(data.category_levels)-2
+    rater_spec = mfrm_spec(data; options..., source_logit_scale=1.25)
+    rt = BayesianMGMFRM._gmfrm_promotion_candidate_logdensity(rater_spec)
+    shared_raw = 0.24 .* cos.(1:st.blueprint.n_parameters)
+    step_start = first(st.blueprint.blocks[:rater_steps])
+    rater_raw = vcat(shared_raw[1:step_start-1], repeat(shared_raw[step_start:end], length(data.rater_levels)))
+    row_loglik(t, x) = BayesianMGMFRM._gmfrm_source_pointwise_loglikelihood_from_unconstrained(t.design, x)
+    @test row_loglik(st, shared_raw) ≈ row_loglik(rt, rater_raw)
+    rater_raw[end] += 0.2
+    unaffected = data.rater .!= length(data.rater_levels)
+    @test row_loglik(st, shared_raw)[unaffected] ≈ row_loglik(rt, rater_raw)[unaffected]
+    @test row_loglik(st, shared_raw)[.!unaffected] != row_loglik(rt, rater_raw)[.!unaffected]
+    for invalid in (true, 0.0, -1.0, Inf, NaN)
+        @test_throws ArgumentError mfrm_spec(data; options..., source_logit_scale=invalid)
+    end
+    @test_throws ArgumentError mfrm_spec(data; source_logit_scale=1.7)
+    @test_throws ArgumentError mfrm_spec(data; options..., source_logit_scale=1.7, slope=:both)
+    unit_target, appendix_target = map((gmfrm, appendix)) do spec
+        BayesianMGMFRM._gmfrm_promotion_candidate_logdensity(spec)
+    end
+    raw = 0.3 .* sin.(1:unit_target.blueprint.n_parameters)
+    ref = BayesianMGMFRM._gmfrm_source_constrained_params_from_unconstrained(unit_target.design, raw)
+    for row in 1:data.n
+        function logits(design)
+            BayesianMGMFRM._gmfrm_source_linear_predictors!(zeros(length(data.category_levels)), design, ref, row)
+        end
+        @test logits(appendix_target.design) ≈ 1.7 .* logits(unit_target.design)
+    end
+    @test BayesianMGMFRM._cmdstan_gmfrm_data(appendix_target).logit_scale == 1.7
 
     between_q = Bool[
         1 0

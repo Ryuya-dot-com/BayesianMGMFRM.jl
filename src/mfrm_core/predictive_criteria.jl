@@ -980,7 +980,7 @@ _refit_default_prior(spec::FacetSpec) =
 _refit_training_experimental(spec::FacetSpec, requested::Bool) =
     spec.family === :mfrm ? false : requested
 
-_refit_fit_experimental_default(fit::_ModelComparisonFit) = !(fit isa MFRMFit)
+_refit_fit_experimental_default(fit::_ModelComparisonFit) = fit isa MGMFRMFit
 
 function _refit_q_matrix_for_training(spec::FacetSpec, training_data::FacetData)
     spec.q_matrix === nothing && return nothing
@@ -1008,6 +1008,7 @@ function _refit_training_spec(spec::FacetSpec, training_data::FacetData)
         dimension_labels = spec.dimension_labels,
         discrimination = spec.discrimination,
         q_matrix = _refit_q_matrix_for_training(spec, training_data),
+        source_logit_scale = spec.family === :gmfrm && _guarded_logit_scale(spec) != 1.0 ? _guarded_logit_scale(spec) : nothing,
         bias = spec.validation_bias_terms,
         anchors = spec.anchors,
     )
@@ -1220,9 +1221,9 @@ function _check_refit_supported_spec(spec::FacetSpec, caller::AbstractString;
         throw(ArgumentError(
             "$caller currently supports fit-supported MFRM specs and guarded " *
             "GMFRM/MGMFRM specs"))
-    experimental ||
+    experimental || spec.family === :gmfrm ||
         throw(ArgumentError(
-            "$caller requires experimental = true for guarded generalized refits"))
+            "$caller requires experimental = true for MGMFRM refits"))
     _check_guarded_generalized_spec(
         spec,
         "$caller guarded generalized refit",
@@ -1243,8 +1244,8 @@ _check_loo_refit_spec(spec::FacetSpec; experimental::Bool = false) =
         plan = loo_refit_plan(fit.design); kwargs...)
 
 Execute exact leave-one-observation-out refits for a [`loo_refit_plan`](@ref)
-under the current fit-supported MFRM/RSM/PCM likelihood, or under the guarded
-GMFRM/MGMFRM likelihood when `experimental = true` is supplied.
+under the MFRM/RSM/PCM or scalar GMFRM likelihood, or under the fixed-Q
+MGMFRM likelihood when `experimental = true` is supplied.
 Each plan row is refit on the complementary training observations, scored on
 its single heldout observation, and summarized with the same heldout log-score
 contract as [`kfold`](@ref).
@@ -1457,8 +1458,8 @@ end
     kfold_refit(fit::Union{MFRMFit,GMFRMFit,MGMFRMFit}, plan; kwargs...)
 
 Execute heldout K-fold refits for a [`kfold_plan`](@ref) under the current
-fit-supported MFRM/RSM/PCM likelihood, or under the documented
-GMFRM/MGMFRM likelihood when `experimental = true` is supplied. Each fold is
+MFRM/RSM/PCM or scalar GMFRM likelihood, or under the fixed-Q
+MGMFRM likelihood when `experimental = true` is supplied. Each fold is
 refit on its training observations, scored on all heldout observations in that
 fold, and summarized with the same heldout log-score contract as [`kfold`](@ref).
 
@@ -2470,6 +2471,7 @@ function _model_comparison_contract(fit::_ModelComparisonFit)
     return (;
         comparison_contract = _MODEL_COMPARISON_CONTRACT,
         model_family = spec.family,
+        logit_scale = _guarded_logit_scale(spec),
         thresholds = spec.thresholds,
         dimensions = spec.dimensions,
         discrimination = spec.discrimination,

@@ -3,15 +3,15 @@
 # JointRatings, OrdinalAssociation, StarAssociation, and rater-effect workflows
 # under consistent multiple-dispatch verbs while preserving every existing API.
 
-const _SA_MOD = Experimental.StarAssociation
-const _C3D_MOD = Experimental.Correlated3D
-const _JR_MOD = Experimental.JointRatings
-const _OA_MOD = Experimental.JointRatings.OrdinalAssociation
-const _RGE_MOD = Experimental.RaterGroupEffects
-const _RII_MOD = Experimental.RaterItemInteractions
-const _CC_MOD = Experimental.CriterionCollapse
-const _RD_MOD = Experimental.RaterDrift
-const _TI_MOD = Experimental.ThreeIndicator
+const _SA_MOD = Models.StarAssociation
+const _C3D_MOD = Models.Correlated3D
+const _JR_MOD = Models.JointRatings
+const _OA_MOD = Models.JointRatings.OrdinalAssociation
+const _RGE_MOD = Models.RaterGroupEffects
+const _RII_MOD = Models.RaterItemInteractions
+const _CC_MOD = Models.CriterionCollapse
+const _RD_MOD = Models.RaterDrift
+const _TI_MOD = Models.ThreeIndicator
 const _SupportedCommonFit = PredictionObservationAdapter.SupportedFit
 
 function _sample_schema_symbol(x)
@@ -34,10 +34,10 @@ Return a structured design, connectivity, and category-usage summary before
 running MCMC estimation.
 
 Dispatches across `FacetData`, `FacetSpec`, `FacetDesign`,
-`Experimental.StarAssociation.StarModel`, `Experimental.Correlated3D.Target`,
-`Experimental.JointRatings` targets, `Experimental.RaterGroupEffects.Target`,
-`Experimental.RaterItemInteractions.Target`, `Experimental.CriterionCollapse.Target`,
-and `Experimental.RaterDrift` targets.
+`Models.StarAssociation.StarModel`, `Models.Correlated3D.Target`,
+`Models.JointRatings` targets, `Models.RaterGroupEffects.Target`,
+`Models.RaterItemInteractions.Target`, `Models.CriterionCollapse.Target`,
+and `Models.RaterDrift` targets.
 """
 function design_summary(data::FacetData)
     check = rating_design_check(data)
@@ -137,6 +137,8 @@ function with_options(spec::FacetSpec;
         discrimination::Symbol = spec.discrimination,
         q_matrix = spec.q_matrix,
         dimension_labels = spec.dimension_labels,
+        source_logit_scale = (family === :gmfrm && spec.family === :gmfrm &&
+            discrimination === :rater) ? _guarded_logit_scale(spec) : nothing,
         anchors = spec.anchors)
     return mfrm_spec(
         spec.data;
@@ -146,6 +148,7 @@ function with_options(spec::FacetSpec;
         discrimination,
         q_matrix,
         dimension_labels,
+        source_logit_scale,
         anchors,
     )
 end
@@ -913,7 +916,7 @@ IDs never change the estimator. StarResult and correlated 3D retain their own
 documented criterion contracts. CriterionCollapse requires
 `unit=:performance_rater`, accepts `model=:mixture` or `:all_ordinary`, and
 returns conditional profile PSIS scores, not WAIC. See
-`Experimental.CriterionCollapse.criteria` for prior, precision and scope.
+`Models.CriterionCollapse.criteria` for prior, precision and scope.
 
 Explanatory additive fits require `unit=:performance, integrate=:your_facet`.
 They return prior-integrated joint-profile PSIS scores and computational MCSE,
@@ -972,13 +975,13 @@ end
 Run posterior predictive checks comparing observed score summaries against
 replicated datasets drawn from the fitted posterior. CriterionCollapse instead
 integrates a same-design category-count distribution exactly; see
-`Experimental.CriterionCollapse.predictive_check` for its required category,
+`Models.CriterionCollapse.predictive_check` for its required category,
 optional rater contrast and posterior-conditioning controls.
 """
 predictive_check(res::_SA_MOD.StarResult; kwargs...) = _SA_MOD.predictive_check(res; kwargs...)
 
 """
-    predictive_check(fit::Experimental.ThreeIndicator.ConcurrentWorkflow.Fit;
+    predictive_check(fit::Models.ThreeIndicator.ConcurrentWorkflow.Fit;
         seed, interval=.95, conditioning=:existing_levels, qualification_report=nothing)
 
 Perform a **posterior predictive check**, using parameters from the fitted
@@ -1035,7 +1038,7 @@ For a CriterionCollapse fit, compare the all-ordinary and at-least-one-collapse
 submodels under the original induced priors. Returns log Bayes factors, event
 probabilities, MCSE and retained diagnostic warnings. This one-fit comparison is
 not WAIC/LOO or an arbitrary two-fit comparison; see
-`Experimental.CriterionCollapse.compare_models` for conditioning and precision.
+`Models.CriterionCollapse.compare_models` for conditioning and precision.
 With `criterion=:loo, unit=:performance_rater`, compare the mixture and induced
 all-ordinary models using conditional held-out profile scores instead; no iid
 sampling SE or automatic ranking is supplied.
@@ -1206,7 +1209,7 @@ function save_report(path::AbstractString, rep; return_receipt::Bool=false, kwar
 end
 
 function _save_report(path::AbstractString, rep; kwargs...)
-    if hasproperty(rep,:schema) && rep.schema == _WAVE_LINK_SCHEMA
+    if hasproperty(rep,:schema) && rep.schema in (_WAVE_LINK_SCHEMA, _SUBSET_TRANSFER_SCHEMA)
         isempty(kwargs) || throw(ArgumentError("unsupported linking report controls"))
         ispath(path) && throw(ArgumentError("report already exists: $path"))
         mkpath(dirname(path))
@@ -1360,6 +1363,14 @@ function load_report(path::AbstractString; expected_sha256=nothing, kwargs...)
         expected_sha256!==nothing || throw(ArgumentError("retain and supply the separate SHA-256 receipt"))
         return s==Generalizability.REPORT_SCHEMA ? Generalizability.check_report(parsed) : Generalizability.check_likelihood_report(parsed)
     end
+    if s == _SUBSET_TRANSFER_SCHEMA
+        isempty(kwargs) && expected_sha256 !== nothing ||
+            throw(ArgumentError("provide the subset transfer report checksum and no reader controls"))
+        all(k -> hasproperty(parsed, k), (:source_fit_hash, :receiving_fit_hash, :levels, :source_variance, :panel)) &&
+            all(k -> hasproperty(parsed.panel, k), (:conditional, :summary)) ||
+            throw(ArgumentError("incomplete subset transfer report"))
+        return parsed
+    end
     if s == _WAVE_LINK_SCHEMA
         isempty(kwargs) || throw(ArgumentError("unsupported linking report controls"))
         all(k->hasproperty(parsed,k),(:receiving_fit_hash,:connectivity,:dimensions,:panel,:common_parameters)) ||
@@ -1483,9 +1494,9 @@ Supported `kind` values:
 - `:design_precision` — study-design interval-width frequency plot (`plot_design_precision`)
 - `:prior_sensitivity` — named estimand prior-sensitivity curves (`plot_prior_sensitivity`)
 - `:prior_predictive_sensitivity` — prior-predictive sensitivity summaries (`plot_prior_predictive_sensitivity`)
-- `:rater_drift` — dynamic rater-severity trajectories (`Experimental.RaterDrift.plot_trajectory`)
-- `:criterion_collapse_classes` — rater latent-class probabilities (`Experimental.CriterionCollapse.plot_classes`)
-- `:criterion_collapse_categories` — observed and mixture-expected category proportions (`Experimental.CriterionCollapse.plot_categories`)
+- `:rater_drift` — dynamic rater-severity trajectories (`Models.RaterDrift.plot_trajectory`)
+- `:criterion_collapse_classes` — rater latent-class probabilities (`Models.CriterionCollapse.plot_classes`)
+- `:criterion_collapse_categories` — observed and mixture-expected category proportions (`Models.CriterionCollapse.plot_categories`)
 
 Additive/explanatory fits also support `:diagnostics` with explicit `parameters`, and
 `:prediction` with selected `rows`/known-owner `data`. Computed prior or posterior

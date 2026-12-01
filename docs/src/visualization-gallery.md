@@ -2,8 +2,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 **New to the package?** Open [the supplied fitted-result figures](first-analysis.md)
 first. The recipes here instead assume a compatible existing fit or computed
@@ -33,7 +32,7 @@ dedicated `plot_*` helpers:
 | How do two abilities change the probability of a rating? | `BayesianMGMFRM.plot(fit; kind = :response_surface, ...)` | `plot_response_surface(fit; layout = :overlay \| :panels \| :heatmaps, ...)` | Two ability axes, a 0–1 probability axis/color scale, and pointwise credible-interval width heatmaps. |
 | What are the parameter estimates, chain traces, or posterior predictive checks? | `BayesianMGMFRM.plot(fit; kind = :posterior \| :diagnostics \| :predictive)` | `plot_posterior(fit)`, `plot_diagnostics(fit)`, `plot_predictive(fit)` | Credible intervals, chain trace/rank histograms, or observed vs. replicated category proportions. |
 | How sensitive are conclusions to the prior, or how precise is a planned design? | `BayesianMGMFRM.plot(rep; kind = :prior_sensitivity \| :prior_predictive_sensitivity \| :design_precision)` | `plot_prior_sensitivity`, `plot_prior_predictive_sensitivity`, `plot_design_precision` | Prior-variant interval/ridge shifts ([guide](prior-sensitivity.md)) or planned-cohort target interval-width frequencies ([guide](design-planning.md)). |
-| How does rater severity drift over time, or which raters collapse criteria? | `BayesianMGMFRM.plot(rep; kind = :rater_drift \| :criterion_collapse_classes \| :criterion_collapse_categories)` | `Experimental.RaterDrift.plot_trajectory`, `Experimental.CriterionCollapse.plot_classes` / `plot_categories` | Temporal severity trajectories ([guide](rater-drift.md)) or latent-class probabilities and category curves ([guide](criterion-collapse.md)). |
+| How does rater severity drift over time, or which raters collapse criteria? | `BayesianMGMFRM.plot(rep; kind = :rater_drift \| :criterion_collapse_classes \| :criterion_collapse_categories)` | `Models.RaterDrift.plot_trajectory`, `Models.CriterionCollapse.plot_classes` / `plot_categories` | Temporal severity trajectories ([guide](rater-drift.md)) or latent-class probabilities and category curves ([guide](criterion-collapse.md)). |
 
 ## [Choose a plot for your input](@id plot-input-coverage)
 
@@ -48,9 +47,9 @@ load `CairoMakie` before rendering; ordinary tables and summaries do not need it
 | `StanAdapter.Fit`, `PortableHandoff.Handoff`, and saved `StanAdapter` JSON reports | `:posterior`, `:diagnostics`, `:wright`, `:comparison`, `:prior_sensitivity` | Plots posterior intervals, per-chain traces (`include_draws=true` for saved JSON), shared-logit block maps, `ΔELPD ± 2 SE` comparisons, and PSIS importance-reweighted prior sensitivity; see [Custom Stan Adapter and Portable Handoffs](stan-adapter.md). |
 | Additive/explanatory fits and their computed reports | `:posterior`, `:diagnostics`, `:prediction`, `:predictive` | Select parameters for traces. Prediction gives known-owner category probabilities. Prior/PPC reports use distinct labels; plotting computed reports starts no generation. See the [diagnostic walkthrough](explanatory-diagnostics.md). |
 | Core MFRM/GMFRM/MGMFRM fits | `:posterior`, `:diagnostics`, `:predictive` | The first two summarize saved draws. `:predictive` generates replicated outcomes from them; it is not a report-only redraw. |
-| `NormalizedMGMFRMFit` / `CorrelatedMGMFRMFit` records and fixed-Q multidimensional MFRM fit wrappers | `:posterior`, `:diagnostics`, `:predictive` through their model-specific methods | Validated sample records are required; see [fitting](fitting.md). These methods do not cover the separate `Experimental.Correlated3D` result type and do not imply Wright/Pathway or surface support. |
+| `NormalizedMGMFRMFit` / `CorrelatedMGMFRMFit` records and fixed-Q multidimensional MFRM fit wrappers | `:posterior`, `:diagnostics`, `:predictive` through their model-specific methods | Validated sample records are required; see [fitting](fitting.md). These methods do not cover the separate `Models.Correlated3D` result type and do not imply Wright/Pathway or surface support. |
 | Independent `MGMFRMFit` with `GeneralizedPrior`, at least two dimensions | `:response_surface` | A conditional item–rater slice of category probabilities from saved joint draws; fix every undisplayed ability. Normalized/correlated fit types are rejected. |
-| `Experimental.StarAssociation.StarResult` | `:posterior`, `:diagnostics`, `:predictive` | Only these three kinds. The predictive route generates new outcomes; qualification warnings remain relevant. |
+| `Models.StarAssociation.StarResult` | `:posterior`, `:diagnostics`, `:predictive` | Only these three kinds. The predictive route generates new outcomes; qualification warnings remain relevant. |
 | Core prior-predictive check returned as a `NamedTuple` with parameter draws and replicated scores | `:predictive` | Draws the existing **prior predictive** check. This overload is not a reader for arbitrary posterior-PPC JSON or Concurrent reports. |
 | Design-precision, prior-sensitivity or prior-predictive-sensitivity reports | `:design_precision`, `:prior_sensitivity`, `:prior_predictive_sensitivity`, respectively | Each renderer requires its own report schema; see [design planning](design-planning.md) and [prior sensitivity](prior-sensitivity.md). |
 | Rater-drift or criterion-collapse model reports | `:rater_drift`, or `:posterior` / `:criterion_collapse_classes`, `:criterion_collapse_categories`, `:predictive`, `:comparison` | Use the input/report types in the [drift](rater-drift.md) and [criterion-collapse](criterion-collapse.md) guides; plotting computed reports performs no MCMC or RNG. Not interchangeable with core fits. |
@@ -492,8 +491,7 @@ from the specified model, rather than demonstrating the absence of an empirical
 relationship. For more than two dimensions, explicitly fix the others. This
 entry does not yet cover normalized-prior, correlated or fixed-coefficient fit
 types. Interval width describes uncertainty in the conditional probability;
-it is **not MCSE**, a simultaneous band or variation in future ratings. Density
-and surface illustrations do not replace model-fit checks or independent review.
+it is **not MCSE**, a simultaneous band or variation in future ratings. Use posterior predictive checks to compare model predictions with observed ratings.
 
 The numerical and optional rendering checks that reproduce these artificial
 illustrations are `test/wright_ridge.jl` and `test/facet_visualization_render.jl`

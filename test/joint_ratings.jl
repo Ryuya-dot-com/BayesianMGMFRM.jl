@@ -1,15 +1,15 @@
 module JointRatingsTests
 using Test, JSON3, LinearAlgebra, BayesianMGMFRM
 import LogDensityProblems as L
-const J=BayesianMGMFRM.Experimental.JointRatings
+const J=BayesianMGMFRM.Models.JointRatings
 const S=J.JointRatingStatic
 include("joint_ratings_fixture.jl")
 
 function finite_checks()
     tests=@testset "JointRatings package boundary and fixed arithmetic" begin
-    @test :JointRatings in BayesianMGMFRM.Experimental.surface_contract().reader_facing_bindings
+    @test :JointRatings in BayesianMGMFRM.Models.surface_contract().reader_facing_bindings
     @test :JointRatings ∉ names(BayesianMGMFRM)
-    @test BayesianMGMFRM.Experimental.surface_contract().candidate_surfaces.joint_ratings == J.contract()
+    @test BayesianMGMFRM.Models.surface_contract().candidate_surfaces.joint_ratings == J.contract()
     t=static_fixture(;K=4,shared=false,predictors=true)
     rows=[merge(r,NamedTuple{Tuple(t.predictor_names)}(Tuple(t.X[i,:]))) for (i,r) in enumerate(t.data.rows)]
     built=J.model(rows;criteria=t.data.criteria,prior=t.prior,predictor_columns=t.predictor_names)

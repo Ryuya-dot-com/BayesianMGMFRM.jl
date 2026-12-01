@@ -37,6 +37,7 @@ import ForwardDiff
     raw=reshape(.3sin.(1:t.dimension),1,:);m=A.model_draws(t,raw)
     b=A.fair_reference_basis(t);pl=A._fair_reference_plan(b,plan)
     @test_throws ArgumentError A._fair_reference_values(b,pl,m.values,m.names)
+    @test_throws ArgumentError A._fair_reference_values(b,pl,m.values,m.names;shared_effects=:marginal_new)
     zero=A._fair_reference_evaluate(b,pl,m.values,m.names;shared_effects=:zero)
     integrated=A._fair_reference_evaluate(b,pl,m.values,m.names;shared_effects=:marginal_new)
     @test maximum(abs.(zero.values-integrated.values))>1e-4

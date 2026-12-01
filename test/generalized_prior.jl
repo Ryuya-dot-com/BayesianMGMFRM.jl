@@ -73,10 +73,10 @@ using ForwardDiff
 end
 
 @testset "experimental generalized raw-coordinate prior" begin
-    @test isdefined(BayesianMGMFRM.Experimental, :GeneralizedPrior)
+    @test isdefined(BayesianMGMFRM.Models, :GeneralizedPrior)
     @test :GeneralizedPrior ∉ names(BayesianMGMFRM)
 
-    default_prior = BayesianMGMFRM.Experimental.GeneralizedPrior()
+    default_prior = BayesianMGMFRM.Models.GeneralizedPrior()
     @test default_prior.person_sd == 1.0
     @test default_prior.rater_sd == 1.0
     @test default_prior.item_sd == 1.0
@@ -84,7 +84,7 @@ end
     @test default_prior.log_consistency_sd == 0.5
     @test default_prior.step_sd == 1.0
 
-    source_prior = BayesianMGMFRM.Experimental.GeneralizedPrior(;
+    source_prior = BayesianMGMFRM.Models.GeneralizedPrior(;
         person_sd = 1,
         rater_sd = 1,
         item_sd = 1,
@@ -103,7 +103,7 @@ end
     )
 
     for bad_scale in (0.0, -1.0, Inf, NaN)
-        @test_throws ArgumentError BayesianMGMFRM.Experimental.GeneralizedPrior(;
+        @test_throws ArgumentError BayesianMGMFRM.Models.GeneralizedPrior(;
             log_consistency_sd = bad_scale,
         )
     end
@@ -136,16 +136,16 @@ end
     )
 
     for spec in (gmfrm_spec, mgmfrm_spec)
-        implicit_key = BayesianMGMFRM.Experimental.fit_cache_key(
+        implicit_key = BayesianMGMFRM.Models.fit_cache_key(
             spec;
             seed = 20260814,
         )
-        explicit_default_key = BayesianMGMFRM.Experimental.fit_cache_key(
+        explicit_default_key = BayesianMGMFRM.Models.fit_cache_key(
             spec;
             prior = default_prior,
             seed = 20260814,
         )
-        source_key = BayesianMGMFRM.Experimental.fit_cache_key(
+        source_key = BayesianMGMFRM.Models.fit_cache_key(
             spec;
             prior = source_prior,
             seed = 20260814,
@@ -153,19 +153,19 @@ end
         @test implicit_key == explicit_default_key
         @test source_key != implicit_key
 
-        replicated = BayesianMGMFRM.Experimental.prior_predict(
+        replicated = BayesianMGMFRM.Models.prior_predict(
             spec;
             prior = source_prior,
             ndraws = 7,
             rng = MersenneTwister(410),
         )
-        check = BayesianMGMFRM.Experimental.prior_predictive_check(
+        check = BayesianMGMFRM.Models.prior_predictive_check(
             spec;
             prior = source_prior,
             ndraws = 7,
             rng = MersenneTwister(410),
         )
-        design = BayesianMGMFRM.Experimental.preview(spec)
+        design = BayesianMGMFRM.Models.preview(spec)
         @test replicated == check.replicated_scores
         @test size(replicated) == (7, data.n)
         @test all(score -> score in data.category_levels, replicated)
@@ -194,7 +194,7 @@ end
     end
 
     @testset "MGMFRM actual ability-prior reporting (no fitting)" begin
-        design = BayesianMGMFRM.Experimental.preview(mgmfrm_spec)
+        design = BayesianMGMFRM.Models.preview(mgmfrm_spec)
         ability_row(rows) = only(row for row in rows if row.policy === :ability_scale)
         unrecorded = ability_row(BayesianMGMFRM._mgmfrm_fixed_q_invariance_rows(design))
         @test unrecorded.status === :not_recorded
@@ -203,7 +203,7 @@ end
 
         for person_sd in (1.0, 2.0, 0.5)
             prior = BayesianMGMFRM._source_fixture_prior(
-                BayesianMGMFRM.Experimental.GeneralizedPrior(; person_sd))
+                BayesianMGMFRM.Models.GeneralizedPrior(; person_sd))
             target = BayesianMGMFRM._mgmfrm_guarded_local_fit_logdensity(design; prior)
             initial = initial_params(target)
             # Deterministic reporting input, not posterior draws or convergence evidence.
@@ -266,37 +266,40 @@ end
         end
     end
 
-    @test_throws ArgumentError BayesianMGMFRM.Experimental.prior_predict(
+    @test_throws ArgumentError BayesianMGMFRM.Models.prior_predict(
         gmfrm_spec;
         ndraws = 0,
     )
-    @test_throws ArgumentError BayesianMGMFRM.Experimental.prior_predict(
+    @test_throws ArgumentError BayesianMGMFRM.Models.prior_predict(
         gmfrm_spec;
         prior = MFRMPrior(),
         ndraws = 1,
     )
-    @test_throws ArgumentError BayesianMGMFRM.Experimental.prior_predictive_check(
+    @test_throws ArgumentError BayesianMGMFRM.Models.prior_predictive_check(
         gmfrm_spec;
         ndraws = 1,
         min_category_probability = -0.1,
     )
-    @test_throws ArgumentError BayesianMGMFRM.Experimental.prior_predict(
+    @test_throws ArgumentError BayesianMGMFRM.Models.prior_predict(
         gmfrm_spec;
         experimental = true,
         ndraws = 1,
     )
-    unsupported_spec = mfrm_spec(
+    # Shared steps (`thresholds = :rating_scale`) are a supported scalar GMFRM
+    # configuration, so prior generation is available for them.
+    shared_step_spec = mfrm_spec(
         data;
         family = :gmfrm,
         thresholds = :rating_scale,
         discrimination = :rater,
     )
-    @test_throws ArgumentError BayesianMGMFRM.Experimental.prior_predict(
-        unsupported_spec;
+    shared_step_prior = BayesianMGMFRM.Models.prior_predict(
+        shared_step_spec;
         ndraws = 1,
     )
+    @test shared_step_prior !== nothing
 
-    contract = BayesianMGMFRM.Experimental.surface_contract(:mgmfrm)
+    contract = BayesianMGMFRM.Models.surface_contract(:mgmfrm)
     @test contract.prior.constructor === :GeneralizedPrior
     @test contract.prior.parameter_space === :raw_unconstrained_coordinates
     @test contract.prior.custom_scales_allowed

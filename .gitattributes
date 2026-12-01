@@ -36,6 +36,7 @@ AGENTS.md export-ignore
 /ROADMAP.md export-ignore
 artifacts export-ignore
 docs/internal export-ignore
+docs/history export-ignore
 
 docs/src/assets/category-report export-ignore
 docs/src/assets/criterion export-ignore

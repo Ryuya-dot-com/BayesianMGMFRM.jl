@@ -1,5 +1,5 @@
 """
-    BayesianMGMFRM.Experimental.JointRatings
+    BayesianMGMFRM.Models.JointRatings
 
 two-criterion shared-response PCM workflow. A response is one
 person's production on one physical task; a rating event is one rater's
@@ -7,9 +7,9 @@ assessment of that response. Their IDs are not interchangeable.
 
 Use `model`, `fit`, `save_result`/`load_result`, `report`, `contrast`, `predict`, and `score`
 through this namespace. `predict` returns marginal category probabilities;
-`score` integrates ratings of the same response jointly. Read `contract()`
-before use. This local API candidate has no scientific acceptance, stable API
-guarantee, or general-purpose MGMFRM model-selection claim.
+`score` integrates ratings of the same response jointly. Inspect
+`contract(model).domain_scoped_regime` for the design conditions on person
+and rater contrasts within one criterion. Prediction and scoring are experimental.
 """
 module JointRatings
 
@@ -23,11 +23,14 @@ include("joint_ratings/joint_rating_response_prediction.jl")
 include("joint_ratings/joint_rating_response_score.jl")
 const S = JointRatingStatic
 const W = JointRatingWorkflow
+include("joint_ratings/allocation.jl")
 
 """
     contract()
+    contract(model)
 
-Return this candidate's supported model, prediction and persistence boundaries.
+Describe the model, prediction and persistence boundaries. Supplying a model
+also returns the allocation decision for a within-criterion contrast.
 Available operations are not evidence of convergence or scientific acceptance.
 """
 contract() = (; status=:local_experimental_candidate, api_version=1,
@@ -39,6 +42,11 @@ contract() = (; status=:local_experimental_candidate, api_version=1,
     intervals=:equal_tailed, hdi=false, heldout_validation=false,
     samplers=(:advancedhmc, :cmdstan), native_cache=:trusted_same_environment,
     json=:report_only, automatic_sampling=false)
+
+function contract(t::S.Target)
+    regime = B.validate_design(t).domain_scoped_regime
+    return merge(contract(), (; domain_scoped_regime=regime))
+end
 
 """
     model(rows; criteria, prior, predictor_columns=())
@@ -116,9 +124,9 @@ cross-version format and must not be used for untrusted files. Nothing is fit.
 """
 load_result(path::AbstractString) = W.load_result(path)
 
-function _report(result, operation, payload)
+function _report(result, operation, payload; api=contract())
     return (; schema="bayesianmgmfrm.joint_rating_api_report.v1", operation,
-        api=contract(), model=deepcopy(result.target),
+        api, model=deepcopy(result.target),
         target_identity=result.target_identity,
         source_sample_content_hash=result.content_hash, result=payload)
 end
@@ -202,7 +210,8 @@ function contrast(result; facet, criterion, left, right, interval=.90, rope=noth
         parameter_iterations=copy(result.run.iterations),
         evaluated_draws_hash=B._cache_hash((;values.left, values.right)),
         focal_precision_qualification=:not_assessed, scientific_acceptance=false, new_fits=0)
-    return _report(result, :contrast, payload)
+    api = contract(t)
+    return _report(result, :contrast, payload; api=merge(api, (;status=api.domain_scoped_regime.status)))
 end
 
 """

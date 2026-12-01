@@ -36,7 +36,7 @@ const controls = (; ndraws = 12, warmup = 10, chains = 2, seed = 9173,
                 fill(NaN, B.LogDensityProblems.dimension(target)); backend)
             @test_throws ArgumentError B._mgmfrm_normalized_prior_sample(target, [0.0]; backend)
         end
-        @test_throws ArgumentError B.Experimental.fit(target.base.design.spec; prior = target)
+        @test_throws ArgumentError B.Models.fit(target.base.design.spec; prior = target)
         @test_throws ArgumentError fit_cache_key(target.base.design.spec;
             prior = B._mgmfrm_normalized_prior_record(target))
     end

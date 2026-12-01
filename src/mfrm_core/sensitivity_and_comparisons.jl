@@ -1534,18 +1534,72 @@ function _benchmark_optional_threshold(value)
     return _benchmark_numeric_tuple(value, :time_to_quality_threshold_seconds)[1]
 end
 
+function _benchmark_repetitions(values, name::Symbol, n::Int)
+    (isnothing(values) || ismissing(values)) && return ntuple(_ -> missing, n)
+    entries = values isa Real ? (values,) : Tuple(values)
+    length(entries) == n ||
+        throw(ArgumentError("$name must have the same length as elapsed_seconds"))
+    return entries
+end
+
+function _benchmark_measurements(values, name::Symbol, n::Int; minimum=0.0)
+    return map(_benchmark_repetitions(values, name, n)) do value
+        ismissing(value) && return missing
+        value isa Real && !(value isa Bool) && isfinite(Float64(value)) && Float64(value) >= minimum ||
+            throw(ArgumentError("$name entries must be finite values >= $minimum or missing"))
+        return Float64(value)
+    end
+end
+
+function _benchmark_precision(elapsed, times, reached, threshold)
+    n = length(elapsed)
+    times = _benchmark_measurements(times, :time_to_quality_seconds, n; minimum=eps())
+    flags = _benchmark_repetitions(reached, :quality_reached, n)
+    outcomes = map(flags, times, elapsed) do flag, seconds, total
+        flag isa Union{Missing,Bool} ||
+            throw(ArgumentError("quality_reached entries must be true, false or missing"))
+        ismissing(seconds) && return flag
+        flag === false && throw(ArgumentError("an unreached target cannot have a time to quality"))
+        seconds <= total || throw(ArgumentError("time to quality exceeds elapsed time for this repetition"))
+        return true
+    end
+    fully_timed = all(!ismissing, times)
+    median = fully_timed ? _benchmark_median(times) : missing
+    iqr = fully_timed ? _benchmark_iqr(times) : missing
+    passed = any(isequal(false), outcomes) ? false : median <= threshold
+    return (; times, outcomes, median, iqr, passed)
+end
+
+function _benchmark_ess_series(values, name::Symbol, elapsed)
+    (isnothing(values) || ismissing(values)) &&
+        return (; values=missing, rates=missing, median=missing, iqr=missing)
+    sizes = _benchmark_measurements(values, name, length(elapsed))
+    rates = map(/, sizes, elapsed)
+    any(ismissing, rates) && return (; values=sizes, rates, median=missing, iqr=missing)
+    return (; values=sizes, rates, median=_benchmark_median(rates), iqr=_benchmark_iqr(rates))
+end
+
 """
     benchmark_result_row(; benchmark, engine, model, elapsed_seconds,
-        effective_sample_sizes = nothing, time_to_quality_seconds = elapsed_seconds,
+        effective_sample_sizes = nothing, bulk_ess = nothing, tail_ess = nothing,
+        quality_reached = nothing, time_to_quality_seconds = nothing,
         time_to_quality_threshold_seconds = nothing, idle_machine = true,
         target_quality = :predeclared_quality_gate, hardware = nothing,
         software = nothing, artifact = nothing)
 
 Summarize one repeated benchmark result row. `elapsed_seconds` must contain one
 or more repeated timings and is summarized with median and IQR. When
-`effective_sample_sizes` is supplied, the row also reports median/IQR ESS/sec.
-`time_to_quality_seconds` records repeated time-to-quality measurements, checked
-against `time_to_quality_threshold_seconds` when provided.
+`bulk_ess` or `tail_ess` is supplied, the row reports its rates per elapsed second,
+median and IQR. `effective_sample_sizes` preserves an unlabeled ESS series.
+
+For each repetition, set `quality_reached` to `true` when all prespecified
+diagnostic and precision requirements pass, `false` when the run ends short of
+the target, or `missing` when unchecked. Record the first qualifying checkpoint
+in `time_to_quality_seconds` using the same clock origin as `elapsed_seconds`.
+A supplied time implies attainment. If only the
+final draws were assessed, record the outcome and leave the time missing.
+Time-to-quality median and IQR require a measured time for every repetition.
+The optional time budget applies to the median of those times.
 
 This helper records benchmark evidence from an idle-machine run; it does not run
 the benchmark itself or enforce hardware isolation.
@@ -1556,7 +1610,10 @@ function benchmark_result_row(;
         model::Symbol,
         elapsed_seconds,
         effective_sample_sizes = nothing,
-        time_to_quality_seconds = elapsed_seconds,
+        bulk_ess = nothing,
+        tail_ess = nothing,
+        quality_reached = nothing,
+        time_to_quality_seconds = nothing,
         time_to_quality_threshold_seconds = nothing,
         idle_machine::Bool = true,
         target_quality::Symbol = :predeclared_quality_gate,
@@ -1565,35 +1622,18 @@ function benchmark_result_row(;
         artifact = nothing)
     elapsed = _benchmark_numeric_tuple(elapsed_seconds, :elapsed_seconds; minimum = eps())
     n_repetitions = length(elapsed)
-    time_to_quality = _benchmark_numeric_tuple(
-        time_to_quality_seconds,
-        :time_to_quality_seconds;
-        minimum = eps(),
-    )
-    length(time_to_quality) == n_repetitions ||
-        throw(ArgumentError("time_to_quality_seconds must have the same length as elapsed_seconds"))
     threshold = _benchmark_optional_threshold(time_to_quality_threshold_seconds)
-
-    ess_values = effective_sample_sizes === nothing ?
-        nothing :
-        _benchmark_numeric_tuple(effective_sample_sizes, :effective_sample_sizes)
-    if ess_values !== nothing && length(ess_values) != n_repetitions
-        throw(ArgumentError("effective_sample_sizes must have the same length as elapsed_seconds"))
-    end
-    ess_per_second = ess_values === nothing ?
-        nothing :
-        Tuple(ess_values[index] / elapsed[index] for index in eachindex(elapsed))
-    time_to_quality_median = _benchmark_median(time_to_quality)
-    threshold_passed = threshold === missing ?
-        missing :
-        time_to_quality_median <= threshold
+    quality = _benchmark_precision(elapsed, time_to_quality_seconds, quality_reached, threshold)
+    ess = _benchmark_ess_series(effective_sample_sizes, :effective_sample_sizes, elapsed)
+    bulk = _benchmark_ess_series(bulk_ess, :bulk_ess, elapsed)
+    tail = _benchmark_ess_series(tail_ess, :tail_ess, elapsed)
     status = !idle_machine ? :not_idle :
-        threshold_passed === false ? :failed :
-        threshold_passed === true ? :passed :
+        quality.passed === false ? :failed :
+        quality.passed === true ? :passed :
         :recorded
 
     return (;
-        schema = "bayesianmgmfrm.benchmark_result_row.v1",
+        schema = "bayesianmgmfrm.benchmark_result_row.v2",
         object = :benchmark_result_row,
         benchmark,
         engine = _benchmark_engine(engine),
@@ -1605,17 +1645,24 @@ function benchmark_result_row(;
         elapsed_seconds = elapsed,
         elapsed_median_seconds = _benchmark_median(elapsed),
         elapsed_iqr_seconds = _benchmark_iqr(elapsed),
-        effective_sample_sizes = ess_values === nothing ? missing : ess_values,
-        ess_per_second = ess_per_second === nothing ? missing : ess_per_second,
-        ess_per_second_median =
-            ess_per_second === nothing ? missing : _benchmark_median(ess_per_second),
-        ess_per_second_iqr =
-            ess_per_second === nothing ? missing : _benchmark_iqr(ess_per_second),
-        time_to_quality_seconds = time_to_quality,
-        time_to_quality_median_seconds = time_to_quality_median,
-        time_to_quality_iqr_seconds = _benchmark_iqr(time_to_quality),
+        effective_sample_sizes = ess.values,
+        ess_per_second = ess.rates,
+        ess_per_second_median = ess.median,
+        ess_per_second_iqr = ess.iqr,
+        bulk_ess = bulk.values,
+        bulk_ess_per_second = bulk.rates,
+        bulk_ess_per_second_median = bulk.median,
+        bulk_ess_per_second_iqr = bulk.iqr,
+        tail_ess = tail.values,
+        tail_ess_per_second = tail.rates,
+        tail_ess_per_second_median = tail.median,
+        tail_ess_per_second_iqr = tail.iqr,
+        quality_reached = quality.outcomes,
+        time_to_quality_seconds = quality.times,
+        time_to_quality_median_seconds = quality.median,
+        time_to_quality_iqr_seconds = quality.iqr,
         time_to_quality_threshold_seconds = threshold,
-        time_to_quality_passed = threshold_passed,
+        time_to_quality_passed = quality.passed,
         status,
         hardware,
         software,
@@ -1642,14 +1689,30 @@ function _benchmark_summary_row_check(row::NamedTuple)
     missing_fields = [field for field in required if !(field in fields)]
     isempty(missing_fields) ||
         throw(ArgumentError("benchmark row is missing fields: $(join(missing_fields, ", "))"))
+    if hasproperty(row, :quality_reached)
+        for field in (:elapsed_seconds, :time_to_quality_seconds, :target_quality)
+            hasproperty(row, field) || throw(ArgumentError("benchmark row is missing $field"))
+        end
+        length(row.elapsed_seconds) == row.n_repetitions ||
+            throw(ArgumentError("elapsed_seconds must contain one time per repetition"))
+        quality = _benchmark_precision(row.elapsed_seconds, row.time_to_quality_seconds,
+            row.quality_reached, get(row, :time_to_quality_threshold_seconds, missing))
+        isequal(row.quality_reached, quality.outcomes) &&
+            isequal(row.time_to_quality_median_seconds, quality.median) &&
+            isequal(row.time_to_quality_passed, quality.passed) ||
+            throw(ArgumentError("benchmark precision summary disagrees with the repetition evidence"))
+    end
     return nothing
 end
 
-function _benchmark_median_field(rows::AbstractVector, field::Symbol)
+function _benchmark_median_field(rows::AbstractVector, field::Symbol; require_all=false)
     values = Float64[]
     for row in rows
-        value = getproperty(row, field)
-        value === missing && continue
+        value = get(row, field, missing)
+        if ismissing(value)
+            require_all && return missing
+            continue
+        end
         push!(values, Float64(value))
     end
     isempty(values) && return missing
@@ -1660,6 +1723,27 @@ function _benchmark_engine_rows(rows::AbstractVector, engine::Symbol)
     return [row for row in rows if _benchmark_engine(row.engine) === engine]
 end
 
+function _benchmark_quality_median(rows)
+    all(row -> hasproperty(row, :quality_reached), rows) || return missing
+    return _benchmark_median_field(rows, :time_to_quality_median_seconds; require_all=true)
+end
+
+function _benchmark_quality_counts(rows)
+    reached = unreached = unmeasured = timed = 0
+    for row in rows
+        # The v1 writer could copy elapsed times into its quality fields.
+        if !hasproperty(row, :quality_reached)
+            unmeasured += row.n_repetitions
+            continue
+        end
+        reached += count(isequal(true), row.quality_reached)
+        unreached += count(isequal(false), row.quality_reached)
+        unmeasured += count(ismissing, row.quality_reached)
+        timed += count(!ismissing, row.time_to_quality_seconds)
+    end
+    return (; reached, unreached, unmeasured, timed)
+end
+
 function _benchmark_ratio_row(benchmark, rows::AbstractVector, required_engines::Tuple,
         min_repetitions::Int)
     observed_engines = _sensitivity_unique_tuple(_benchmark_engine(row.engine) for row in rows)
@@ -1667,18 +1751,10 @@ function _benchmark_ratio_row(benchmark, rows::AbstractVector, required_engines:
         if !(engine in observed_engines))
     julia_rows = _benchmark_engine_rows(rows, :julia)
     stan_rows = _benchmark_engine_rows(rows, :stan)
-    julia_elapsed = isempty(julia_rows) ?
-        missing :
-        _benchmark_median_field(julia_rows, :elapsed_median_seconds)
-    stan_elapsed = isempty(stan_rows) ?
-        missing :
-        _benchmark_median_field(stan_rows, :elapsed_median_seconds)
-    julia_ess = isempty(julia_rows) ?
-        missing :
-        _benchmark_median_field(julia_rows, :ess_per_second_median)
-    stan_ess = isempty(stan_rows) ?
-        missing :
-        _benchmark_median_field(stan_rows, :ess_per_second_median)
+    julia_elapsed = _benchmark_median_field(julia_rows, :elapsed_median_seconds)
+    stan_elapsed = _benchmark_median_field(stan_rows, :elapsed_median_seconds)
+    julia_ess = _benchmark_median_field(julia_rows, :ess_per_second_median)
+    stan_ess = _benchmark_median_field(stan_rows, :ess_per_second_median)
     stan_to_julia_elapsed_ratio =
         julia_elapsed === missing || stan_elapsed === missing ?
         missing :
@@ -1689,12 +1765,16 @@ function _benchmark_ratio_row(benchmark, rows::AbstractVector, required_engines:
         julia_ess / stan_ess
     rows_with_few_repetitions =
         count(row -> Int(row.n_repetitions) < min_repetitions, rows)
+    quality_counts = _benchmark_quality_counts(rows)
+    target_qualities = _sensitivity_unique_tuple(get(row, :target_quality, missing) for row in rows)
     failed_time_to_quality =
-        count(row -> row.time_to_quality_passed === false, rows)
+        count(row -> hasproperty(row, :quality_reached) && row.time_to_quality_passed === false, rows)
     all_idle = all(row -> row.idle_machine === true, rows)
     status = isempty(missing_required_engines) &&
         rows_with_few_repetitions == 0 &&
         failed_time_to_quality == 0 &&
+        quality_counts.timed == sum(row.n_repetitions for row in rows) &&
+        length(target_qualities) == 1 &&
         all_idle ? :complete : :incomplete
 
     return (;
@@ -1706,13 +1786,21 @@ function _benchmark_ratio_row(benchmark, rows::AbstractVector, required_engines:
         rows_with_few_repetitions,
         min_repetitions,
         all_idle,
+        target_qualities,
+        quality_counts,
         failed_time_to_quality,
         julia_elapsed_median_seconds = julia_elapsed,
         stan_elapsed_median_seconds = stan_elapsed,
+        julia_time_to_quality_median_seconds = _benchmark_quality_median(julia_rows),
+        stan_time_to_quality_median_seconds = _benchmark_quality_median(stan_rows),
         stan_to_julia_elapsed_ratio,
         julia_ess_per_second_median = julia_ess,
         stan_ess_per_second_median = stan_ess,
         julia_to_stan_ess_per_second_ratio,
+        julia_bulk_ess_per_second_median = _benchmark_median_field(julia_rows, :bulk_ess_per_second_median; require_all=true),
+        stan_bulk_ess_per_second_median = _benchmark_median_field(stan_rows, :bulk_ess_per_second_median; require_all=true),
+        julia_tail_ess_per_second_median = _benchmark_median_field(julia_rows, :tail_ess_per_second_median; require_all=true),
+        stan_tail_ess_per_second_median = _benchmark_median_field(stan_rows, :tail_ess_per_second_median; require_all=true),
     )
 end
 
@@ -1721,10 +1809,14 @@ end
         min_repetitions = 3, view = :full)
     benchmark_summary(row, rows...; required_engines = ..., min_repetitions = 3)
 
-Summarize repeated idle-machine benchmark rows. The summary checks required
-engine coverage, minimum repetitions, idle-machine flags, time-to-quality
-threshold failures, and per-benchmark Stan/Julia elapsed-time and ESS/sec ratios.
-It aggregates recorded benchmark rows; it does not run benchmarks.
+Summarize recorded timings and ESS rates by engine. A complete time-to-quality
+comparison requires the same named precision target within a benchmark, a first
+qualifying time for every repetition, passing any supplied median time budget,
+and the required engines, repetitions and idle-machine flags. `quality_counts`
+counts reached, unreached and unmeasured repetitions. Its `timed` subset counts
+reached targets with a recorded first qualifying time. Older rows without
+attainment evidence contribute timing and ESS only. Callers match the posterior,
+focal quantities, hardware and timing boundaries across engines.
 `view = :public` produces a compact reader-facing projection;
 `view = :full` preserves the complete existing payload.
 """
@@ -1762,8 +1854,7 @@ function benchmark_summary(rows::AbstractVector;
         if row.status !== :complete)
     rows_with_few_repetitions =
         count(row -> Int(row.n_repetitions) < checked_min_repetitions, rows)
-    failed_time_to_quality =
-        count(row -> row.time_to_quality_passed === false, rows)
+    failed_time_to_quality = sum(row.failed_time_to_quality for row in benchmark_rows)
     all_idle = all(row -> row.idle_machine === true, rows)
     passed = isempty(missing_required_engines) &&
         isempty(incomplete_benchmarks) &&
@@ -1772,7 +1863,7 @@ function benchmark_summary(rows::AbstractVector;
         all_idle
 
     summary = (;
-        schema = "bayesianmgmfrm.benchmark_summary.v1",
+        schema = "bayesianmgmfrm.benchmark_summary.v2",
         object = :benchmark_summary,
         benchmark_scope = :idle_machine_repeated_benchmarks,
         coverage_contract = :required_engines_repeated_idle_and_quality_checked,
@@ -1784,6 +1875,7 @@ function benchmark_summary(rows::AbstractVector;
         min_repetitions = checked_min_repetitions,
         rows_with_few_repetitions,
         all_idle,
+        quality_counts = _benchmark_quality_counts(rows),
         failed_time_to_quality,
         incomplete_benchmarks,
         benchmark_rows = Tuple(benchmark_rows),
@@ -1795,7 +1887,7 @@ function benchmark_summary(rows::AbstractVector;
     return view === :full ? summary :
         _public_reader_payload(
             summary;
-            schema = "bayesianmgmfrm.benchmark_summary_public.v1",
+            schema = "bayesianmgmfrm.benchmark_summary_public.v2",
         )
 end
 

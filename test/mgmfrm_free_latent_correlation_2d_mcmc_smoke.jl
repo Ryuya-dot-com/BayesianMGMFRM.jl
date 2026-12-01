@@ -33,7 +33,7 @@ function _free_correlation_mcmc_smoke_data()
 end
 
 @testset "private 2D free-correlation AdvancedHMC smoke" begin
-    experimental = BayesianMGMFRM.Experimental
+    experimental = BayesianMGMFRM.Models
     data = _free_correlation_mcmc_smoke_data()
     spec = mfrm_spec(
         data;

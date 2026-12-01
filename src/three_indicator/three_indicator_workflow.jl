@@ -66,7 +66,7 @@ function check_plan(plan)
     require(plan.schema==SCHEMA && plan.kind in (:deterministic_fixture,:posterior),"unsupported plan")
     require(plan.context==context() && plan.policy==POLICY,"source/environment/policy changed")
     input=JSON3.read(plan.input_json)
-    B.Experimental.ThreeIndicator.inspect_input(input)
+    B.Models.ThreeIndicator.inspect_input(input)
     t=M.Target(input;prior=plan.prior);d=t.data;c=plan.controls
     require(keys(c)==(:ndraws,:warmup,:step_size,:target_accept,:max_depth,:metric,:ad_backend),"unexpected sampler controls")
     require(all(x->x isa Int,(c.ndraws,c.warmup,c.max_depth)) && c.ndraws>=10,"invalid iteration controls")
@@ -274,7 +274,7 @@ function report(saved)
         numerical_qualified=p.kind===:posterior && parameters && telemetry && precision,
         parameter_passed=parameters,sampler_passed=telemetry,precision_passed=precision,
         statistical_acceptance=false,public_api=true,primitive,original,rows,sampler,warmup,
-        listener_support=B.Experimental.ThreeIndicator._listener_support(t.data,p.focal),
+        listener_support=B.Models.ThreeIndicator._listener_support(t.data,p.focal),
         n_max_treedepth=sum(s.n_max_treedepth for s in sampler),
         chain_ids=repeat(1:4;inner=p.controls.ndraws),iterations=repeat(1:p.controls.ndraws;outer=4),
         sampling_seconds=[c.sampling_seconds for c in saved.chains]))

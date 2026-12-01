@@ -24,26 +24,26 @@ function build_fixture_cases()
     cases=Any[]
     for family in (:mfrm,:gmfrm,:mgmfrm)
         fit=R.reporting_fit(family;data,chains=2,ndraws=20,warmup=0)
-        prior=family===:mfrm ? fit.prior : B.Experimental.GeneralizedPrior(;B._source_fixture_prior_values(fit.prior)...)
+        prior=family===:mfrm ? fit.prior : B.Models.GeneralizedPrior(;B._source_fixture_prior_values(fit.prior)...)
         push!(cases,(;fit,prepared=R.prepare(R.source_case(fit.design.spec),prior)))
     end
     record=R.F.synthetic_record(R.F.target())
     for model in (:exchangeable,:source)
         fit=R.normalized_fixture(record;model);p=fit.record.prior
-        prior=B.Experimental.NormalizedMGMFRMPrior(;prior_model=p.prior_model,p.scales...,source_rater=p.source_rater)
+        prior=B.Models.NormalizedMGMFRMPrior(;prior_model=p.prior_model,p.scales...,source_rater=p.source_rater)
         push!(cases,(;fit,prepared=R.prepare(R.source_case(record.spec),prior)))
     end
-    fit=B.Experimental.CorrelatedMGMFRMFit(record;expected_identity=record.target_identity)
-    prior=B.Experimental.GeneralizedPrior(;record.prior.scales...)
-    case=R.source_case(record.spec,s->B.Experimental.correlated(s;lkj_eta=record.prior.lkj_eta))
+    fit=B.Models.CorrelatedMGMFRMFit(record;expected_identity=record.target_identity)
+    prior=B.Models.GeneralizedPrior(;record.prior.scales...)
+    case=R.source_case(record.spec,s->B.Models.correlated(s;lkj_eta=record.prior.lkj_eta))
     push!(cases,(;fit,prepared=R.prepare(case,prior)))
     for (kind,D) in ((:independent,2),(:correlated,2),(:exchangeable,2),(:exchangeable_correlated,2),(:independent,3))
         fit=R.prediction_fixed_fixture(kind;D).fit
         spec=B._fixed_q_result_spec((;fit.record))
         exchangeable=fit isa B._ExchangeableMFRMFit
         correlated=fit isa B._CorrelatedMFRMFit || (exchangeable && fit.record.spec isa B.CorrelatedMFRMSpec)
-        prior=exchangeable ? B.Experimental.ExchangeablePrior(;fit.record.prior.scales...) : MFRMPrior()
-        wrap=correlated ? s->B.Experimental.correlated(s;lkj_eta=3) : identity
+        prior=exchangeable ? B.Models.ExchangeablePrior(;fit.record.prior.scales...) : MFRMPrior()
+        wrap=correlated ? s->B.Models.correlated(s;lkj_eta=3) : identity
         push!(cases,(;fit,prepared=R.prepare(R.source_case(spec,wrap),prior)))
     end
     return cases

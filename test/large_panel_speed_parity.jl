@@ -6,6 +6,15 @@ const FM = BayesianMGMFRM.FrequentistMFRM
 const AF = BayesianMGMFRM.AdditiveFacets
 const L = LogDensityProblems
 
+function check_scalar_kernel(t, q)
+    value, _ = @inferred L.logdensity_and_gradient(t, q)
+    sc = AF._get_mrcml_grad_scratch(t)
+    _, _, prior = AF._mrcml_unpack_f64!(sc, t, q)
+    design = sc.scalar
+    @test (@inferred AF._scalar_rating_loglik!(design, t, sc, prior, true)) == value
+    @test (@allocated AF._scalar_rating_loglik!(design, t, sc, prior, true)) == 0
+end
+
 @testset "Sparse and dense Louis score covariance" begin
     d, Q, P = 7, 9, 11
     post = [abs(sin(p+q)) for p in 1:P, q in 1:Q]
@@ -31,10 +40,12 @@ end
     quad = FM.build_quadrature(:gauss_hermite,11;sd=1.0)
     for owner in (:global,:item)
         spec = mfrm_spec(tbl;opts...,steps=owner,prior=:none)
+        n_patterns = design_summary(spec).n_patterns
         prob = FM.compile_problem(spec;method=:mmle,weights)
         for (mean_free,sd_free) in ((false,false),(false,true),(true,true))
             lay = FM.build_layout(prob;estimate_mean=mean_free,estimate_sd=sd_free)
             sc = FM._build_freq_mmle_scratch(prob,lay,quad)
+            @test sc.n_patterns == n_patterns
             @test 2sc.n_patterns > n
             x = 0.04sin.(1:lay.n_free)
             g = similar(x)
@@ -50,12 +61,17 @@ end
             end
         end
         t=mfrm_spec(tbl;opts...,steps=owner,prior=:default)
+        for model in (t, spec, AF._to_mrcml_spec(t))
+            summary = design_summary(model)
+            @test summary.observations_per_pattern == n / summary.n_patterns
+        end
         ds=AF._get_mrcml_grad_scratch(t)
         specialized=ds.scalar
         @test !isnothing(specialized)
         givens=AF._maybe_mrcml_givens_target(t)
         @test !isnothing(givens)
         x=0.08cos.(1:t.dimension)
+        check_scalar_kernel(t, x)
         for target in (t,givens)
             ds.scalar=nothing
             old=L.logdensity_and_gradient(target,x)
@@ -84,11 +100,18 @@ end
             end
         end
         pop=(group_index=[1,1,1,2,2,2],X=hcat(ones(6),collect(1:6) .> 3))
-        parts=[merge(a,(;scratch=FM._build_mrcml_mmle_scratch(a.op,length(a.persons),a.owner,a.support,a.category,quad))) for a in FM._population_parts(t,pop,weights)]
+        parts = FM._grouped_mmle_parts(t, pop, weights, quad)
+        @test parts[1].scratch.v_pat === parts[2].scratch.v_pat
+        @test parts[1].scratch.ll_pq !== parts[2].scratch.ll_pq
+        @test parts[1].scratch.v_pat !== FM._grouped_mmle_parts(t, pop, weights, quad)[1].scratch.v_pat
         br,sr=d+1:d+2,d+3:d+4
         x=0.04cos.(1:last(sr))
+        group_objective(z) = FM._grouped_mmle!(nothing,z,parts,quad,br,sr,op.c_pat)
+        g = similar(x)
+        FM._grouped_mmle!(g,x,parts,quad,br,sr,op.c_pat)
+        @test maximum(abs,g-ForwardDiff.gradient(group_objective,x)) <= 1e-13
         H=FM._grouped_louis(x,parts,quad,br,sr,patterns)
-        H_ad=ForwardDiff.hessian(z->FM._grouped_mmle!(nothing,z,parts,quad,br,sr,op.c_pat),x)
+        H_ad=ForwardDiff.hessian(group_objective,x)
         @test maximum(abs,H-H_ad) <= 1e-11
     end
 end
@@ -125,7 +148,7 @@ end
     fd=FacetData((person=mod1.(1:n,9),item=mod1.(div.((1:n).-1,9),5),rater=mod1.(div.((1:n).-1,45),3),score=mod.(div.((1:n).-1,17),4));
                  person=:person,item=:item,rater=:rater,score=:score,category_levels=0:3)
     spec=mfrm_spec(fd;family=:mgmfrm,dimensions=2,thresholds=:partial_credit,q_matrix=Bool[1 0;1 0;0 1;0 1;1 1])
-    target=BayesianMGMFRM.Experimental.scale_identified_target(spec)
+    target=BayesianMGMFRM.Models.scale_identified_target(spec)
     q=0.04cos.(1:target.dimension)
     serial=task_local_storage(:bayesianmgmfrm_active_chains,Threads.nthreads(:default)) do
         L.logdensity_and_gradient(target,q)

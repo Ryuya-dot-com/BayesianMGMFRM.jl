@@ -2,8 +2,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 **Before running code:** prepare `data`, `spec` and an explicit prior through
 [data validation](data-validation.md) and [the connected workflow](bayesian-workflow.md#connected-analysis).
@@ -59,10 +58,14 @@ accepting matrix or label-keyed item-to-dimension mappings, `correlation = :inde
 `rater_slope_scope = :entire_linear_predictor | :ability_only`, and
 `aggregation = :additive | :softmin`) models also compile through `mfrm_spec`
 with `prior = :default`, using draw-specific orthogonal location decoupling when
-`location_identification = :centered_items_free_mean`. Evidence for parameter recovery
+`location_identification = :centered_items_free_mean`. Estimation of the
+two-dimensional fixed-Q MGMFRM with a pure Q matrix is supported inside the
+regime that `validate_design` checks; `ScaleIdentifiedMGMFRM.support_tier(target)`
+reports the tier of other configurations
+([support tiers](experimental.md#Support-tiers-for-fixed-Q-MGMFRM)). Evidence for parameter recovery
 and interval coverage in these generalized
 models is limited to specific rating designs.
-Additional models remain under `BayesianMGMFRM.Experimental` with
+Additional models remain under `BayesianMGMFRM.Models` with
 their own [model/prior/backend restrictions](experimental.md). See
 [Backends and Sampler Controls](#Backends-and-Sampler-Controls) for the actual
 settings and diagnostic fields.
@@ -332,9 +335,9 @@ presentation only, not model support, summaries or the retained draw selection.
 
 [APA figure guidance](https://apastyle.apa.org/style-grammar-guidelines/tables-figures/figures)
 places the figure number and title above the image and any necessary note below
-it; the key belongs inside the image. Add the manuscript's figure number and
-format the title and note in your document. Check lettering at the final
-physical size, contrast and readable symbols before submission. Separate text
+it. Place the key inside the image. Add the figure number, title and note in
+your document. Check the contrast and legibility of lettering and symbols at
+the final display or print size. Separate text
 and editable PDF/SVG output are useful building blocks, not an automatic
 APA-compliance guarantee. Always keep diagnostic warnings, interval definitions,
 conditioning and data provenance with the image. The
@@ -769,7 +772,7 @@ chain and phase identify the latest event, not the only active chain. Boolean
 `progress=true` in threaded mode selects this aggregate monitor.
 
 The same option reaches the shared AdvancedHMC runner used by
-`BayesianMGMFRM.Experimental.fit`, including normalized mean-profile fits.
+`BayesianMGMFRM.Models.fit`, including normalized mean-profile fits.
 Structured monitoring is currently unavailable for random-walk, Turing and
 CmdStan fits; these reject the monitor. Boolean `progress=true/false` keeps
 the original backend behavior. Separate modules have their own
@@ -825,7 +828,7 @@ and retains failures. Equal retained draw counts alone are insufficient.
 - `backend = :turing` for the package target wrapped in Turing/NUTS;
 - `backend = :cmdstan` for stable MFRM/RSM/PCM and both guarded generalized
   configurations through an external CmdStan installation. Use
-  `BayesianMGMFRM.Experimental.fit` for GMFRM/MGMFRM.
+  `fit(spec)` for scalar GMFRM and `BayesianMGMFRM.Models.fit` for fixed-Q MGMFRM.
 
 Turing is optional. Add it to your analysis environment, then load it before
 requesting that backend:
@@ -952,7 +955,7 @@ fitted = MGMFRMAdaptationRecord.fit_recorded("adaptation-run-001", spec;
     fit_options...)
 ```
 
-`fit_options` is a named tuple of ordinary `Experimental.fit` keywords, including
+`fit_options` is a named tuple of ordinary `Models.fit` keywords, including
 the prior, seed, warmup/retained lengths and other controls chosen for the study.
 The helper returns the ordinary fit and creates a new directory containing
 `fit.jls` and `adaptation.json`; an existing directory is an error. This is a
@@ -1103,7 +1106,7 @@ bypasses cleanup.
 payload with the default `view = :full`. For a reader-facing structured result,
 request `view = :public`. The public form identifies its schema, model family,
 and stability level in a compact portable payload. Fit metadata
-reports the fitted configuration as `estimation_status = :experimental`.
+reports the fitted configuration's `estimation_status`.
 Public generalized diagnostics retain raw-space, constrained-space, and
 combined convergence metrics, parameter names, and scientific warning counts,
 while omitting initialization identity hashes and repository artifact paths.
@@ -1118,19 +1121,19 @@ item-discrimination × rater-consistency GMFRM and fixed-Q confirmatory MGMFRM
 contracts, examples,
 and migration guidance.
 
-Both configurations require `thresholds = :partial_credit`.
+Scalar GMFRM accepts rater-specific steps (`thresholds=:partial_credit`, default) or shared steps (`thresholds=:rating_scale`). Fixed-Q MGMFRM requires `thresholds=:partial_credit`.
 Both configurations require no anchors and no fitted DFF terms. Scalar GMFRM
 uses `discrimination = :rater`; fixed-Q MGMFRM uses the compatibility selector
 `discrimination = :none`. Use
-`BayesianMGMFRM.Experimental.GeneralizedPrior` to vary the independent normal
+`BayesianMGMFRM.Models.GeneralizedPrior` to vary the independent normal
 scales on raw unconstrained coordinates. `GeneralizedPrior` does not accept
 arbitrary direct-scale distributions. Separate normalized/profile-prior routes
-have their own [explicit contracts](experimental.md#MGMFRM-prior-choice-and-comparable-scales). Run `BayesianMGMFRM.Experimental.prior_predictive_check` before
+have their own [explicit contracts](experimental.md#MGMFRM-prior-choice-and-comparable-scales). Run `BayesianMGMFRM.Models.prior_predictive_check` before
 fitting to inspect score, category-use, and facet-range implications.
 The legacy
 `fit(spec; experimental = true)` form remains source-compatible, but
-`BayesianMGMFRM.Experimental.fit` is the entry point for these specialized
-specifications. For standard generalized specifications, use the unified
+scalar GMFRM uses the supported `fit(spec)` entry point. Use
+`BayesianMGMFRM.Models.fit` for the specialized fixed-Q configuration. For standard generalized specifications, use the unified
 `mfrm_spec` and `fit` route described [above](#calculation-route).
 
 ## Predictive Checks and Model Comparison
@@ -1298,7 +1301,7 @@ equivalence with FACETS. Generalized fits are rejected.
 
 ## [Fit a no-state three-outcome model](@id three-outcome-fitting)
 
-Use `Experimental.ThreeIndicator` for the documented joint accentedness,
+Use `Models.ThreeIndicator` for the documented joint accentedness,
 comprehension-difficulty and transcription-error model with 9/9/2 categories.
 It retains the specified history and individual time slopes but has **no latent
 time state**. The input contract requires complete outcome triples and the
@@ -1339,7 +1342,7 @@ not a promise of adequate precision or computation time.
 ```julia
 using BayesianMGMFRM
 using BayesianMGMFRM.Legacy
-T = BayesianMGMFRM.Experimental.ThreeIndicator
+T = BayesianMGMFRM.Models.ThreeIndicator
 include(joinpath(pkgdir(BayesianMGMFRM), "examples", "three_indicator_fit.jl"))
 controls = (ndraws=1000, warmup=1000, step_size=0.03, target_accept=0.99,
     max_depth=10, metric=:diagonal, ad_backend=:ForwardDiff)
@@ -1422,6 +1425,5 @@ screen requires R-hat at most 1.01, ESS at least 400 and BFMI at least 0.3,
 with probability MCSE at most 0.005 and other-scale MCSE at most 0.02. Inspect all
 warnings, including divergences and tree-depth hits. Failure is retained; no
 automatic adjustment makes a report qualify. An operationally successful short
-fit can remain numerically unqualified. Numerical qualification itself is not
-coverage, identification or scientific acceptance. `summarize` makes no engine
+fit can remain numerically unqualified. Numerical diagnostics alone cannot establish interval coverage or identification. `summarize` makes no engine
 comparison; any previously computed comparison belongs to its own report.

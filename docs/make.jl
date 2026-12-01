@@ -86,7 +86,7 @@ document = makedocs(;
     debug = true,
     source,
     sitename = "BayesianMGMFRM.jl",
-    modules = [BayesianMGMFRM, BayesianMGMFRM.Experimental],
+    modules = [BayesianMGMFRM, BayesianMGMFRM.Models],
     remotes = nothing,
     checkdocs = :exports,
     build = get(ENV, "BAYESIANMGMFRM_DOCS_BUILD", "build"),

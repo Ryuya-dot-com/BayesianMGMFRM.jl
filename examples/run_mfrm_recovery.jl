@@ -3,7 +3,7 @@ module MFRMRecoveryRun
 using BayesianMGMFRM, Random, Serialization
 using BayesianMGMFRM.Legacy
 const B = BayesianMGMFRM
-const P = B.Experimental.RecoveryPlanning
+const P = B.Models.RecoveryPlanning
 const STAGES = (:generation, :fit, :recovery)
 
 function save_new(path, value)

@@ -11,7 +11,7 @@ function prediction_fixed_fixture(kind; K=4, backend=:advancedhmc, D=2, mixed=fa
     spec = mfrm_spec(data; family=kind === :legacy ? :mgmfrm : :mfrm,
         dimensions=D, q_matrix=q, thresholds=:partial_credit)
     correlated = kind in (:correlated, :exchangeable_correlated)
-    model = correlated ? B.Experimental.correlated(spec; lkj_eta=3) : spec
+    model = correlated ? B.Models.correlated(spec; lkj_eta=3) : spec
     exchangeable = kind in (:exchangeable, :exchangeable_correlated)
     target = exchangeable ? B._MFRMExchangeableRatersLogDensity(model;
         scales=(; person_sd=.7, rater_kernel_sd=.4, item_sd=.6, step_sd=.5)) :

@@ -2,8 +2,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 This reference assumes a prepared specification or an existing fit. Start with
 [the fitting guide](fitting.md) for a complete route. “No fitting” means no MCMC;
@@ -93,7 +92,7 @@ audit, free and reconstructed parameter summaries, diagnostics, conditional
 predictive checks and reproducibility information. Fixed coefficients and
 derived coordinates are labelled separately; unsupported analyses state their
 reasons. Reporting uses the fit's saved diagnostic settings.
-Fits made with `Experimental.ExchangeablePrior` use these same operations;
+Fits made with `Models.ExchangeablePrior` use these same operations;
 their saved prior supplies the kernel, marginal and contrast severity scales.
 
 Set `include_prior_predictive = true` to add simulation summaries from the
@@ -112,10 +111,10 @@ artifact = fit_artifact(restored; view = :public)
 
 Posterior bounds must define a central interval strictly inside `(0, 1)`.
 These models use unit logits and fixed Q coefficients. Abilities
-are independent by default; `Experimental.correlated(spec)` estimates population
+are independent by default; `Models.correlated(spec)` estimates population
 correlation for two between-item dimensions. Correlated reports default to
 `view = :public` and include rho intervals and diagnostics. Estimate with
-`BayesianMGMFRM.Experimental.fit`; see the
+`BayesianMGMFRM.Models.fit`; see the
 [multidimensional example](examples.md#Fixed-coefficient-multidimensional-MFRM).
 Earlier independent-model caches remain readable. Saving a correlated fit
 records its model and actual priors separately.

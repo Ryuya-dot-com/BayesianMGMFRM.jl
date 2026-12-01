@@ -11,11 +11,11 @@ data = FacetData((; person = first.(cells), item = getindex.(cells, 2), rater = 
     person = :person, item = :item, rater = :rater, score = :score, category_levels = 0:3)
 spec = mfrm_spec(data; family = :mgmfrm, dimensions = 2,
     q_matrix = Bool[1 0; 0 1; 1 0; 0 1], dimension_labels = ["reasoning", "communication"])
-model = BayesianMGMFRM.Experimental.correlated(spec; lkj_eta = 2)
+model = BayesianMGMFRM.Models.correlated(spec; lkj_eta = 2)
 # Illustrative raw-coordinate scales; choose and assess priors for the actual study.
-prior = BayesianMGMFRM.Experimental.GeneralizedPrior(; person_sd = 0.7, rater_sd = 0.4,
+prior = BayesianMGMFRM.Models.GeneralizedPrior(; person_sd = 0.7, rater_sd = 0.4,
     item_sd = 0.6, log_discrimination_sd = 0.3, log_consistency_sd = 0.2, step_sd = 0.5)
-prior_check = BayesianMGMFRM.Experimental.prior_predictive_check(model;
+prior_check = BayesianMGMFRM.Models.prior_predictive_check(model;
     prior, ndraws = 100, rng = MersenneTwister(92143))
 println("Prior rating implications: ", prior_check.implication_diagnostics.flag)
 display(first(predictive_check_summary(prior_check)))
@@ -23,7 +23,7 @@ directory = mktempdir(mkpath("results/correlated_mgmfrm"); prefix = "$(backend)-
 options = backend === :cmdstan ? (; cmdstan_cache_dir = joinpath(directory, "compile")) : (;)
 println(model)
 println("Short interface demonstration: 10 warmup + 12 retained iterations per chain; not sufficient for inference.")
-result = BayesianMGMFRM.Experimental.fit(model; prior, backend, ndraws = 12, warmup = 10,
+result = BayesianMGMFRM.Models.fit(model; prior, backend, ndraws = 12, warmup = 10,
     chains = 2, seed = 92141, step_size = 0.03, max_depth = 4, init_jitter = 0.02, options...)
 check = diagnostics(result)
 println("MCMC status: ", check.summary.flag, "; inspect diagnostics before interpreting estimates.")

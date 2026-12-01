@@ -20,7 +20,7 @@ function specification(R=3, K=4; rater_order=1:R, reverse_rows=false, mixed=fals
 end
 
 target(spec, correlated) = B._fixed_q_prior_target(
-    correlated ? B.Experimental.correlated(spec; lkj_eta=3) : spec, PRIOR)
+    correlated ? B.Models.correlated(spec; lkj_eta=3) : spec, PRIOR)
 base(t) = t isa B._MFRMFixedQCorrelated2DLogDensity ? t.base : t
 pointwise(t, x) = B._mfrm_fixed_q_pointwise(base(t), x[1:B.LogDensityProblems.dimension(base(t))])
 normal_lp(v, sd) = sum(B._normal_logpdf(x, sd) for x in v)

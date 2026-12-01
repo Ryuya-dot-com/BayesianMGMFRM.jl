@@ -148,7 +148,7 @@ end
         dimension = nothing, parameters = nothing, max_parameters = 60, size = nothing, annotation_io = stdout)
 
 Plot parameter medians and central prior intervals from a fixed-coefficient
-MFRM `Experimental.prior_predictive_check` result. Load `CairoMakie` first;
+MFRM `Models.prior_predictive_check` result. Load `CairoMakie` first;
 returns an editable Figure for display or PDF/SVG saving. No posterior fitting
 or additional random simulation occurs. Select named dimensions or parameter
 blocks as in `plot_posterior`. Correlated models support `block = :latent_correlation`.

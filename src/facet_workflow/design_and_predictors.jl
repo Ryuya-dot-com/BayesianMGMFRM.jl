@@ -18,7 +18,7 @@ function _push_named_block!(names::Vector{String},
 end
 
 function _ensure_minimal_design_supported(spec::FacetSpec)
-    _is_mfrm_fixed_q(spec) && throw(ArgumentError("multidimensional MFRM design inspection requires getdesign(spec; preview = true); estimate with BayesianMGMFRM.Experimental.fit(spec)"))
+    _is_mfrm_fixed_q(spec) && throw(ArgumentError("multidimensional MFRM design inspection requires getdesign(spec; preview = true); estimate with BayesianMGMFRM.Models.fit(spec)"))
     spec.estimation_status === :fit_supported ||
         throw(ArgumentError(
             "getdesign currently supports only the minimal fit-supported MFRM/RSM/PCM specification; " *
@@ -106,13 +106,17 @@ function _source_step_free_count(spec::FacetSpec)
     return max(length(spec.data.category_levels) - 2, 0)
 end
 
+_source_step_name(facet, level, m) = facet === :global ? "global_step[m=$m]" : "$(facet)_step[$facet=$level,m=$m]"
+
 function _rater_step_parameter_names(spec::FacetSpec)
     spec.family === :gmfrm || return String[]
     names = String[]
     free_steps = _source_step_free_count(spec)
-    for rater in spec.data.rater_levels, offset in 1:free_steps
+    owner = _gmfrm_step_owner(spec)
+    levels = owner === :global ? (nothing,) : spec.data.rater_levels
+    for rater in levels, offset in 1:free_steps
         m = offset + 1
-        push!(names, "rater_step[rater=$(rater),m=$(m)]")
+        push!(names, _source_step_name(owner, rater, m))
     end
     return names
 end
@@ -209,9 +213,8 @@ Rating-scale and partial-credit threshold steps use a sum-to-zero constraint.
 Specified-only GMFRM/MGMFRM configurations are rejected by this stable compiler
 route so fitting code cannot silently use an unsupported likelihood. Set
 `preview = true` to compile an inspectable parameter blueprint. The documented
-partial-credit scalar GMFRM and fixed-Q, identity-correlation MGMFRM subsets are
-fit-ready only through [`BayesianMGMFRM.Experimental.fit`](@ref); other preview
-configurations remain inspection-only.
+scalar GMFRM is estimable through [`fit`](@ref). Fixed-Q, identity-correlation
+MGMFRM uses [`BayesianMGMFRM.Models.fit`](@ref).
 """
 function getdesign(spec::FacetSpec; preview::Bool = false)
     _require_current_facet_spec(spec, "getdesign")
@@ -232,10 +235,8 @@ end
 
 Return machine-readable identification and transform declarations for a
 `FacetSpec` or `FacetDesign`. For specified-only GMFRM/MGMFRM configurations,
-rows explain the declared constraint/gauge. The documented partial-credit
-scalar GMFRM and fixed-Q, identity-correlation MGMFRM subsets are executable
-only through [`BayesianMGMFRM.Experimental.fit`](@ref); all other generalized
-configurations remain inspection-only. For a compiled `FacetDesign`,
+rows explain the declared constraint/gauge. The documented scalar GMFRM uses [`fit`](@ref) and fixed-Q, identity-correlation MGMFRM
+uses [`BayesianMGMFRM.Models.fit`](@ref). For a compiled `FacetDesign`,
 implemented rows also include parameter ranges and names.
 """
 function constraint_table(spec::FacetSpec)
@@ -467,7 +468,7 @@ function _source_step_metadata(design::FacetDesign, block::Symbol, level_index::
     is_free = m <= K - 1
     block_range = design.blocks[block]
     parameter_index = if is_free && free_steps > 0
-        block_range[(level_index - 1) * free_steps + (m - 1)]
+        block_range[(_gmfrm_shared_steps(design.spec) ? 0 : level_index - 1) * free_steps + (m - 1)]
     else
         missing
     end
@@ -757,10 +758,8 @@ threshold-step values, their sum, the category score `eta`, the row log
 denominator, and the category log probability.
 
 Numeric values are deliberately not implemented for specified-only
-GMFRM/MGMFRM previews. The limited
-`BayesianMGMFRM.Experimental.fit(spec)` entrypoint performs its own guarded
-generalized evaluation, but it does not extend this stable compiler-inspection
-helper to generalized parameter vectors.
+GMFRM/MGMFRM previews. The scalar GMFRM and fixed-Q MGMFRM fitters evaluate their generalized
+likelihoods separately from this design-inspection helper.
 """
 function linear_predictor_values(spec::FacetSpec, params::AbstractVector; preview::Bool = false)
     return linear_predictor_values(getdesign(spec; preview), params)

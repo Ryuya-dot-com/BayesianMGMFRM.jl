@@ -402,9 +402,9 @@ function _gmfrm_experimental_candidate_option_rows()
         (option = :dimensions, value = capability.minimum_dimensions,
             status = :candidate_only,
             note = :one_dimensional_only),
-        (option = :thresholds, value = only(capability.threshold_regimes),
-            status = :candidate_only,
-            note = :source_aligned_rater_step_kernel),
+        (option = :thresholds, value = capability.threshold_regimes,
+            status = :enabled_guarded,
+            note = :rater_specific_or_shared_steps),
         (option = :discrimination, value = only(capability.spec_discrimination),
             status = :candidate_only,
             note = :source_aligned_scalar_gmfrm_fixture),
@@ -425,9 +425,6 @@ end
 
 function _gmfrm_experimental_rejected_option_rows()
     return [
-        (option = :thresholds, value = :rating_scale,
-            status = :blocked,
-            blocker = :guarded_generalized_threshold_contract),
         (option = :anchors, value = :nonempty,
             status = :blocked,
             blocker = :generalized_anchor_likelihood_not_implemented),

@@ -424,7 +424,7 @@ function posterior(f;operation=:contrasts,rows=nothing,interval=.95)
         conditioning=:joint_draws_existing_effects,rows=estimates,policy=merge(POLICY,(;interval=Float64(interval))),qualification,
         precision_passed=precision,focal_diagnostic_passed=focal_ok,
         numerical_qualified=qualification.qualified && precision && focal_ok,warnings)
-    safe=B.Experimental.JointRatings.W.jsonsafe(body);d=R.normalized(safe)
+    safe=B.Models.JointRatings.W.jsonsafe(body);d=R.normalized(safe)
     d["content_hash"]=B._cache_hash(d);check_report(JSON3.read(JSON3.write(d)))
 end
 function check_report(r)

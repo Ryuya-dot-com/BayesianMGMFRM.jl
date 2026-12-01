@@ -1,7 +1,7 @@
 module RaterGroupCategoryChecks
 using Test, Statistics
 import BayesianMGMFRM as B
-const RG=B.Experimental.RaterGroupEffects
+const RG=B.Models.RaterGroupEffects
 function fixture(K=3,minimum_score=1)
     rows=[(;person="p$p",rater="r$r",item="i$i",group=p<=2 ? "A" : "B",
         score=minimum_score+mod(p+r+i,K-1)) for p in 1:4 for r in 1:2 for i in 1:2 if !(p>2 && i==2)]

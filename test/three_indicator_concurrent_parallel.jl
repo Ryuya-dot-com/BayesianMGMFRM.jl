@@ -4,7 +4,7 @@ using BayesianMGMFRM.GlassBox
 using BayesianMGMFRM.Legacy
 import ..ThreeIndicatorConcurrentWorkflowChecks as Fixtures
 const B=BayesianMGMFRM
-const F=B.Experimental.ThreeIndicator.ConcurrentWorkflow
+const F=B.Models.ThreeIndicator.ConcurrentWorkflow
 
 function checks()
     @testset "Concurrent execution controls and effective limits" begin

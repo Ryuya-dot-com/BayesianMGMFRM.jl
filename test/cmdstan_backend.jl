@@ -336,7 +336,7 @@ end
     @test fit_error isa BayesianMGMFRM.CmdStanError
     @test fit_error.stage === :runtime_check
     gmfrm_fit_error = captured_cmdstan_error() do
-        BayesianMGMFRM.Experimental.fit(
+        BayesianMGMFRM.Models.fit(
             gmfrm_spec;
             backend = :cmdstan,
             ndraws = 1,
@@ -347,7 +347,7 @@ end
     @test gmfrm_fit_error isa BayesianMGMFRM.CmdStanError
     @test gmfrm_fit_error.stage === :runtime_check
     mgmfrm_fit_error = captured_cmdstan_error() do
-        BayesianMGMFRM.Experimental.fit(
+        BayesianMGMFRM.Models.fit(
             mgmfrm_spec;
             backend = :cmdstan,
             ndraws = 1,

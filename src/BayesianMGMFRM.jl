@@ -20,7 +20,7 @@ standard specifications and fits; concrete fields remain model-specific.
 1. **Specify & Inspect Design**: Build an identified model directly from a rating
    table with `mfrm_spec(ratings; person = ..., score = ..., facets = ..., steps = ..., category_levels = ..., prior = :default)`
    (including optional `slope = :rater | :item` for 1D GMFRM or `q_matrix = ...`
-   for scale-identified MGMFRM, or `Experimental.joint_rating_spec` for
+   for scale-identified MGMFRM, or `Models.joint_rating_spec` for
    multi-criterion rating events). Inspect `validate_design` and `design_summary`,
    and modify specifications cleanly with `with_options`. Legacy reference-coded
    `FacetData` workflows remain available for `0.1.x` compatibility (`FacetData`
@@ -58,8 +58,10 @@ gradients, CmdStan inputs, and interoperability bridges (`contract`,
 Simulation-study, calibration-pilot, and benchmark harnesses live in
 `BayesianMGMFRM.ValidationSuite`, compatibility aliases from `0.1.x` live in
 `BayesianMGMFRM.Legacy`, and generalized, multidimensional, correlated, and
-multi-criterion models use `BayesianMGMFRM.Experimental`; computational
-availability does not establish scientific model-selection acceptance.
+multi-criterion models use `BayesianMGMFRM.Models` (formerly
+`BayesianMGMFRM.Experimental`, which remains an alias); each route reports its
+own support tier, and computational availability does not establish
+scientific model-selection acceptance.
 """
 module BayesianMGMFRM
 
@@ -150,6 +152,15 @@ include("mgmfrm_free_correlation_study.jl")
 include("mgmfrm_free_correlation_resource_probe.jl")
 include("mgmfrm_free_correlation_study_scoring.jl")
 include("experimental.jl")
+
+"""
+    BayesianMGMFRM.Experimental
+
+Compatibility alias of [`BayesianMGMFRM.Models`](@ref). Code and saved results
+that name `BayesianMGMFRM.Experimental` resolve to the same module; the name
+does not describe a support tier.
+"""
+const Experimental = Models
 include("mgmfrm_response_stress.jl")
 include("mgmfrm_response_stress_fit.jl")
 include("mgmfrm_validation_resource_probe.jl")
@@ -210,9 +221,10 @@ include("stan_adapter.jl")
 include("mgmfrm_scale_identified_api.jl")
 include("fair_reference_extensions.jl")
 include("frequentist_fair_reference.jl")
-Base.include(Experimental.RecoveryPlanning, joinpath(@__DIR__, "v02_sbc.jl"))
+Base.include(Models.RecoveryPlanning, joinpath(@__DIR__, "v02_sbc.jl"))
 include("api_contract_freeze.jl")
 include("multivariate_generalizability.jl")
+include("stan_code.jl")
 include("glass_box_module.jl")
 include("legacy_module.jl")
 

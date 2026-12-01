@@ -2,5 +2,5 @@
 using BayesianMGMFRM
 
 function three_indicator_input(path;expected_sha256)
-    BayesianMGMFRM.Experimental.ThreeIndicator.inspect_input(path;expected_sha256)
+    BayesianMGMFRM.Models.ThreeIndicator.inspect_input(path;expected_sha256)
 end

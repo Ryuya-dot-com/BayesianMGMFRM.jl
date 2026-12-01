@@ -147,10 +147,10 @@ end
         @test rand(rng) == expected
     end
     spec = t.base.design.spec
-    @test_throws ArgumentError B.Experimental.prior_predictive_check(spec; prior=t)
+    @test_throws ArgumentError B.Models.prior_predictive_check(spec; prior=t)
     @test_throws ArgumentError B._guarded_mgmfrm_prior(t)
-    @test_throws ArgumentError B.Experimental.prior_predictive_check(spec;
-        prior=B.Experimental.ExchangeablePrior(;rater_kernel_sd=.5))
+    @test_throws ArgumentError B.Models.prior_predictive_check(spec;
+        prior=B.Models.ExchangeablePrior(;rater_kernel_sd=.5))
 end
 
 # A serialization fixture, NOT posterior draws or evidence about NUTS. Construct

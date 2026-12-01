@@ -1,7 +1,7 @@
 # Criterion collapse across ratings
 
 Does a judge distinguish the criteria, or use the same criterion profile across
-all of them? `Experimental.CriterionCollapse` fits one specific explanation for
+all of them? `Models.CriterionCollapse` fits one specific explanation for
 halo-like ratings: a **constant latent class for each rater** that replaces
 criterion-specific steps with their average. It is a scalar model,
 not an automatic detector or a rule for excluding judges.
@@ -33,7 +33,7 @@ missing ratings and actual zero scores.
 using BayesianMGMFRM
 using BayesianMGMFRM.GlassBox
 using BayesianMGMFRM.Legacy
-C = BayesianMGMFRM.Experimental.CriterionCollapse
+C = BayesianMGMFRM.Models.CriterionCollapse
 # ratings contains one row per performance/criterion/rater combination.
 data = FacetData(ratings; person=:person, item=:criterion, rater=:rater,
     score=:score, category_levels=0:2)
@@ -440,27 +440,27 @@ Optional facets, group effects, free slopes, multidimensional ability, shared
 response effects, time processes, new-rater/person prediction and arbitrary
 cross-family model comparison are not combined with this model. The induced-
 submodel comparison and same-design joint count check above do not establish
-replicated classification validation or independent user acceptance. Conditional
+how often raters are classified correctly across repeated datasets. Conditional
 held-out profile PSIS scores are available as described above, but do not establish
 general predictive performance, reliable classification or new-level prediction.
 
 ## Julia help
 
 ```@docs
-BayesianMGMFRM.Experimental.CriterionCollapse.Prior
-BayesianMGMFRM.Experimental.CriterionCollapse.model
-BayesianMGMFRM.Experimental.CriterionCollapse.design
-BayesianMGMFRM.Experimental.CriterionCollapse.contract
-BayesianMGMFRM.Experimental.CriterionCollapse.target_identity
-BayesianMGMFRM.Experimental.CriterionCollapse.fit
-BayesianMGMFRM.Experimental.CriterionCollapse.report
-BayesianMGMFRM.Experimental.CriterionCollapse.category_report
-BayesianMGMFRM.Experimental.CriterionCollapse.compare_models
-BayesianMGMFRM.Experimental.CriterionCollapse.predictive_check
-BayesianMGMFRM.Experimental.CriterionCollapse.save_result
-BayesianMGMFRM.Experimental.CriterionCollapse.load_result
-BayesianMGMFRM.Experimental.CriterionCollapse.save_report
-BayesianMGMFRM.Experimental.CriterionCollapse.load_report
-BayesianMGMFRM.Experimental.CriterionCollapse.plot_classes
-BayesianMGMFRM.Experimental.CriterionCollapse.plot_categories
+BayesianMGMFRM.Models.CriterionCollapse.Prior
+BayesianMGMFRM.Models.CriterionCollapse.model
+BayesianMGMFRM.Models.CriterionCollapse.design
+BayesianMGMFRM.Models.CriterionCollapse.contract
+BayesianMGMFRM.Models.CriterionCollapse.target_identity
+BayesianMGMFRM.Models.CriterionCollapse.fit
+BayesianMGMFRM.Models.CriterionCollapse.report
+BayesianMGMFRM.Models.CriterionCollapse.category_report
+BayesianMGMFRM.Models.CriterionCollapse.compare_models
+BayesianMGMFRM.Models.CriterionCollapse.predictive_check
+BayesianMGMFRM.Models.CriterionCollapse.save_result
+BayesianMGMFRM.Models.CriterionCollapse.load_result
+BayesianMGMFRM.Models.CriterionCollapse.save_report
+BayesianMGMFRM.Models.CriterionCollapse.load_report
+BayesianMGMFRM.Models.CriterionCollapse.plot_classes
+BayesianMGMFRM.Models.CriterionCollapse.plot_categories
 ```

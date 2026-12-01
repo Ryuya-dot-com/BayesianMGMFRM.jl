@@ -28,7 +28,7 @@ findgroup(scope,id)=only(findall(g -> g.scope===scope && g.id==id,gs))
         @test !results[i].summary.observed_scores_used && !results[i].summary.prior_selected
     end
     rng=MersenneTwister(9240301)
-    public=B.Experimental.prior_predict(spec;prior=B._mgmfrm_stress_prior(:implementation_reference),ndraws=12,rng)
+    public=B.Models.prior_predict(spec;prior=B._mgmfrm_stress_prior(:implementation_reference),ndraws=12,rng)
     rng2=MersenneTwister(9240301)
     bundle=B._guarded_generalized_prior_draw_bundle(spec,"test";prior=P.prior(),ndraws=12,rng=rng2)
     @test public==B._guarded_generalized_replicate_scores(bundle,rng2,"test")

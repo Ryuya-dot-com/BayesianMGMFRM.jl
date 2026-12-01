@@ -9,7 +9,7 @@ end
 length(ARGS) == 3 || error("Use --help for usage")
 using BayesianMGMFRM
 using BayesianMGMFRM: JSON3
-const J = BayesianMGMFRM.Experimental.JointRatings
+const J = BayesianMGMFRM.Models.JointRatings
 samples, request_path, destination = ARGS
 (ispath(destination) || islink(destination)) && error("Choose a new output file")
 request = JSON3.read(read(request_path, String))

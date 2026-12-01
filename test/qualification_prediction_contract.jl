@@ -1,16 +1,17 @@
 module QualificationPredictionContractChecks
 using BayesianMGMFRM, Test, Random
 using BayesianMGMFRM.Legacy
-const B=BayesianMGMFRM;const SA=B.Experimental.StarAssociation
+const B=BayesianMGMFRM;const SA=B.Models.StarAssociation
 include("common_prediction_fixtures.jl")
 include("fixtures/experimental_diagnostic_record.jl")
 include("../examples/star_association.jl")
 
 # Artificial coordinates/telemetry test logic; a passing fixture is not MCMC evidence.
-function star_fixture(;telemetry=:complete,root="overall")
+function star_fixture(;telemetry=:complete,root="overall",include_phi=true)
     input=StarAssociationExample.inputs()
-    m=B.Experimental.joint_rating_spec(input.rows;criteria=input.criterion_specs,
+    m=B.Models.joint_rating_spec(input.rows;criteria=input.criterion_specs,
         prior=input.prior,association=:star,root_criterion=root)
+    include_phi || (m = B.with_options(m; association=false))
     cfg=SA._build_sampler_config(ndraws=100,warmup=5,chains=4)
     draws=.1randn(Xoshiro(817),cfg.chains*cfg.ndraws,m.dim)
     ld=[B.LogDensityProblems.logdensity(m,q) for q in eachrow(draws)]
@@ -26,6 +27,22 @@ function star_fixture(;telemetry=:complete,root="overall")
         provenance=(;operation=:manufactured_gate_counterexample))
 end
 const LOOSE=(;max_rhat=1.5,min_ess=1,min_bfmi=.3,mean_mcse_max=100.,endpoint_mcse_max=100.)
+
+@testset "Star within-event association precision" begin
+    fit = star_fixture()
+    report = qualify(fit; LOOSE..., focal_quantity=:event_association)
+    result = report.result
+    @test result.qualification_scope === :whole_fit_and_event_associations
+    @test result.focal_parameters == ["phi[accuracy]", "phi[pass_flag]"]
+    for (row, column) in zip(result.focal, SA._layout(fit.model).phi)
+        @test row.mean ≈ sum(fit.draws[:, column]) / size(fit.draws, 1)
+        @test isfinite(row.lower_mcse) && isfinite(row.upper_mcse)
+    end
+    @test !qualify(fit; LOOSE..., focal_quantity=:event_association, check_transformed=false).result.numerically_qualified
+    @test !qualify(fit; LOOSE..., focal_quantity=:event_association, mean_mcse_max=1e-12).result.focal_passed
+    @test_throws ArgumentError qualify(star_fixture(; include_phi=false); focal_quantity=:event_association)
+    @test_throws ArgumentError qualify(fit; focal_quantity=:unknown)
+end
 
 @testset "Whole-fit qualification cannot skip required evidence" begin
     f=star_fixture();g=qualify(f;LOOSE...);q=g.result
@@ -97,7 +114,7 @@ end
 @testset "Common whole-fit flags do not certify focal or probability precision" begin
     r=F.synthetic_record(F.target())
     fits=Any[reporting_fit(k;ndraws=20,chains=2) for k in (:mfrm,:gmfrm,:mgmfrm)]
-    append!(fits,[normalized_fixture(r),B.Experimental.CorrelatedMGMFRMFit(r;expected_identity=r.target_identity)])
+    append!(fits,[normalized_fixture(r),B.Models.CorrelatedMGMFRMFit(r;expected_identity=r.target_identity)])
     append!(fits,[prediction_fixed_fixture(k).fit for k in (:fixed,:correlated,:exchangeable,:exchangeable_correlated)])
     for fit in fits
         q=qualify(fit)

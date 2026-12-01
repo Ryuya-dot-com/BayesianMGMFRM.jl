@@ -2,8 +2,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 These are research-validation tools, not required steps in a first rating analysis.
 Contract and saved-summary functions inspect records; `simulate_*` and generation
@@ -42,6 +41,33 @@ BayesianMGMFRM.ValidationSuite.contract
 `simulation_grid_summary`, and `falsification_rule_summary` accept
 `view = :public` for compact reader-facing records. Their default full payloads
 remain available for research reproduction.
+
+For a sampler comparison, choose a focal quantity such as a judge severity
+contrast and specify acceptable MCSEs for its mean and both interval endpoints
+in logits. Apply the same diagnostics and precision criteria to both engines.
+The following illustrative row records three runs with a shared wall-clock origin.
+The first passed at its 8-second checkpoint, the second ended below the required
+precision, and the third had no precision assessment.
+
+```julia
+using BayesianMGMFRM.ValidationSuite: benchmark_result_row, benchmark_summary
+
+row = benchmark_result_row(;
+    benchmark = :judge_contrast, engine = :julia, model = :pcm,
+    target_quality = :judge_contrast_mean_and_endpoints,
+    elapsed_seconds = (10, 12, 11),
+    bulk_ess = (840, 620, missing), tail_ess = (560, 350, missing),
+    quality_reached = (true, false, missing),
+    time_to_quality_seconds = (8, missing, missing),
+)
+```
+
+If the only precision assessment used the final draws, supply its outcome in
+`quality_reached` and leave the checkpoint time missing. `benchmark_summary`
+reports counts over all repetitions and separate bulk and tail ESS per second
+for Julia and CmdStan. The time-to-quality median requires a measured time in
+every repetition. For a saved v1 row, use the original diagnostic and MCSE
+record to supply an explicit outcome if available.
 
 ```@docs
 benchmark_result_row
@@ -98,7 +124,7 @@ without compiling a model or running MCMC, and omits local paths by default.
 Stable MFRM/RSM/PCM and both guarded generalized configurations now have
 executable `backend = :cmdstan` routes. `cmdstan_backend_contract()` keeps this
 implementation status separate from the remaining recovery, sparse-design,
-cache, parallel-chain, independent-review, and analysis-scale evidence.
+cache, parallel-chain and analysis-scale checks.
 
 `local_dependence_simulation_grid` and `simulate_local_dependence` form the
 known-truth generator and design-validation surface. The 22 declared scenarios

@@ -4,7 +4,7 @@ using BayesianMGMFRM.GlassBox
 using BayesianMGMFRM.Legacy
 import ..ThreeIndicatorConcurrentChecks as Fixtures
 const B=BayesianMGMFRM
-const T=B.Experimental.ThreeIndicator
+const T=B.Models.ThreeIndicator
 const F=T.ConcurrentWorkflow
 const R=T.ConcurrentReports
 function target(interaction=:full)

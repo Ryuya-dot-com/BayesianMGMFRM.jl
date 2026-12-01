@@ -2,8 +2,7 @@
 
 !!! note "Development manual"
     Use the [matching source and installation instructions](installation.md).
-    This manual describes a development snapshot, not an accepted stable release.
-    Model support and scientific acceptance remain as stated on each page.
+    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
 
 This page maps the smallest genuinely overlapping many-facet models from
 FACETS and ACER ConQuest to `BayesianMGMFRM.jl`. It is a semantic migration

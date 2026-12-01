@@ -13,7 +13,7 @@ length(ARGS)==1 || error("usage: mgmfrm_foundation_fixed_facet.jl INPUT_DIRECTOR
     @test prepared[1].x.raw_truth[112:128]==prepared[2].x.raw_truth[112:128]
     identities=String[]
     for p in prepared, sd in (.25,.5,1.)
-        prior=B.Experimental.NormalizedMGMFRMPrior(;prior_model=:exchangeable,
+        prior=B.Models.NormalizedMGMFRMPrior(;prior_model=:exchangeable,
             merge(F.SCALES,(;log_discrimination_sd=sd))...)
         target=B._normalized_mgmfrm_target(p.spec,prior)
         push!(identities,B._mgmfrm_normalized_prior_identity(target))
