@@ -75,11 +75,15 @@ matching trusted native fit without MCMC. This still generates the seeded
 predictive checks; it does not modify the original saved fit.
 
 To inspect the data, pre-fit validation, prior summary, and sampler settings
-without running MCMC, call `FirstMFRMAnalysisV02.inputs()`. For frequentist
-1D estimation on the same prior-free design (`prior = :none`), pass
-`method = :mmle` or `method = :jmle` explicitly to `fit` (see
-[Frequentist MFRM](frequentist-mfrm.md)); generalized and
-multidimensional models (`gmfrm`, `mgmfrm`) use NUTS exclusively.
+without running MCMC, call `FirstMFRMAnalysisV02.inputs()`.
+
+For a frequentist MMLE example on these ratings, use `steps = :global` and
+`prior = :none` when constructing the specification, then call
+`fit(spec; method = :mmle)`. Tasks I3 and I4 have no scores of 3, so their
+individual upper steps cannot be estimated by unpenalized ML. The shared-step
+model estimates one set of steps across the four tasks. The Bayesian example
+above retains item-specific steps with proper priors. See
+[Frequentist MFRM](frequentist-mfrm.md).
 
 ## [3. Read the answer](@id read-the-answer)
 

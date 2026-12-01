@@ -55,8 +55,12 @@ contrast_mgmfrm(restored, facet = "rater", a = "R2", b = "R1", level = 0.90)
 
 ## Other rating questions
 
-For a one-dimensional many-facet Rasch model, `method = "mmle"` and
-`method = "jmle"` give frequentist estimates. To let judges or items differ in
+For a frequentist analysis of the teaching data, use
+`fit_mgmfrm(ratings, 0:3, steps = "global", method = "mmle")`. Tasks I3
+and I4 have no scores of 3. Sharing steps across tasks lets the model
+estimate the upper step from tasks where that score occurs. For designs with
+observed categories at each step owner, item-specific steps are also available.
+To let judges or items differ in
 how sharply they distinguish performances, use `model = "gmfrm"`. For several
 traits, `model = "mgmfrm"` takes a Q matrix specifying which traits each item
 measures. Both generalized models use Bayesian estimation.
