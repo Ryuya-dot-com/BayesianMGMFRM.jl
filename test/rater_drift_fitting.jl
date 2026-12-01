@@ -79,7 +79,8 @@ function prepare_checks(output)
                     logp = M.category_logprobs(t,x)
                     M.logprior(t,x) + sum(logp[n,t.score[n]+1] for n in eachindex(t.score))
                 end
-                @test lp == from_table(q)
+                # The AD value and the Float64 table can round differently.
+                @test isapprox(lp, from_table(q); atol=4eps(abs(lp)), rtol=0)
                 @test g ≈ B.ForwardDiff.gradient(from_table,q) atol=1e-12 rtol=1e-12
             end
             empty!(CALLS)
