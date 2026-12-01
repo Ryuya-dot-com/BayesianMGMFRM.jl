@@ -50,9 +50,10 @@ function response_patterns(t)
       scientific_acceptance=false)
 end
 function warn_patterns(t)
-    audit=response_patterns(t)
-    isempty(audit.issues) || @warn "Observed rating patterns need review; see validate_design(spec).response_patterns for individual IDs and counts. Data and categories are retained." warnings=audit.warnings
-    nothing
+    audit = response_patterns(t)
+    isempty(audit.issues) && return nothing
+    @warn "Observed rating patterns need review; see validate_design(spec).response_patterns for individual IDs and counts. Data and categories are retained." warnings=audit.warnings _file=basename(@__FILE__)
+    return nothing
 end
 
 # Rendering options do not modify computed posterior summaries or qualification.
