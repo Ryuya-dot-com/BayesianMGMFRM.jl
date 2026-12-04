@@ -64,7 +64,7 @@ setup_mgmfrm(project = file.path("rating-analysis", "r-bridge-1.13"),
 Start R in the same directory, load `BayesianMGMFRM`, and repeat the
 `setup_mgmfrm(..., source_dir = ".")` call above to fit more models.
 If you installed the wrapper separately, `setup_mgmfrm()` selects Julia
-engine revision `2d20d58d5d9abec3ba28cb6e8f856768e9303e70` in its own cache.
+engine revision `01a72e1a5b8f2f6ba483971c2a6547d368c3926d` in its own cache.
 
 To reopen a saved result in a fresh R session:
 
