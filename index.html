@@ -20,54 +20,53 @@ li{margin:10px 0}
 <main>
 <p><strong>BayesianMGMFRM.jl</strong> · Separate person ability, task difficulty, and rater severity with full Bayesian uncertainty</p>
 <h1>Documentation and Entry Guide</h1>
-<p class="notice"><strong>Development manual · 28 November 2026 · Julia 0.2.0-DEV.</strong>
+<p class="notice"><strong>BayesianMGMFRM.jl 0.2.0 · Julia 1.10.8 or newer.</strong>
 Start with the one-dimensional many-facet Rasch model to estimate person ability, item difficulty and rater severity.
 Each model guide describes its identification requirements and validation evidence.</p>
 
 <h2>Start here by goal</h2>
 <ul>
-<li><a href="dev/first-analysis/"><strong>Your First Rating Analysis</strong></a> compares two raters using supplied ratings and posterior draws.</li>
-<li><a href="dev/"><strong>Open the development manual</strong></a> for model equations, diagnostics and examples.</li>
-<li><a href="dev/learning-guide/#julia-for-beginners"><strong>New to Julia? 5-Minute Guide for R, Python, and FACETS Users</strong></a> — project environments, <code>:symbols</code>, keyword arguments, interactive <code>?</code> help, and common first-time pitfalls.</li>
-<li><a href="dev/migration-stan-brms/"><strong>Migrating from Stan and brms: Controls, Defaults, and Diagnostics</strong></a> — exact mathematical correspondence for <code>adapt_delta</code> / <code>target_accept</code>, <code>max_treedepth</code> / <code>max_depth</code>, <code>E-BFMI</code>, split R-hat, ESS, MCSE, and <code>StanAdapter</code>.</li>
-<li><a href="dev/migration-facets-conquest/#software-comparison"><strong>Compare with FACETS, ACER ConQuest, R (TAM / mirt), and Stan</strong></a> — capability matrix, JMLE / MMLE / Bayesian HMC parity, sign conventions, anchors, and posterior uncertainty.</li>
-<li><a href="dev/visualization-gallery/"><strong>Explore the Visualization Gallery</strong></a> — <code>BayesianMGMFRM.plot(x; kind = ...)</code> modes including Wright Maps, Pathway Maps, Ridge Wright Maps, and 3D MGMFRM Response Surfaces.</li>
-<li><a href="dev/interpreting-results/#manuscript-reporting-checklist"><strong>Manuscript Reporting Checklist (Methods &amp; Results)</strong></a> — what to report in a journal article, where to inspect it in <code>BayesianMGMFRM.jl</code>, and an illustrative prose template.</li>
-<li><a href="dev/bayesian-workflow/"><strong>Follow the 4-Step Bayesian Workflow</strong></a> — validate design, specify model &amp; priors, fit &amp; qualify MCSE, and report &amp; save portable JSON / joint-draw handoff receipts.</li>
-<li><a href="dev/api/"><strong>API Reference (Practitioner Layer 1 &amp; Glass-Box Layer 2)</strong></a> — unified lifecycle verbs and exact mathematical/coordinate/gradient inspection hooks.</li>
+<li><a href="stable/first-analysis/"><strong>Your First Rating Analysis</strong></a> compares two raters using supplied ratings and posterior draws.</li>
+<li><a href="stable/"><strong>Open the 0.2.0 manual</strong></a> for model equations, diagnostics and examples.</li>
+<li><a href="stable/learning-guide/#julia-for-beginners"><strong>New to Julia? 5-Minute Guide for R, Python, and FACETS Users</strong></a> — project environments, <code>:symbols</code>, keyword arguments, interactive <code>?</code> help, and common first-time pitfalls.</li>
+<li><a href="stable/migration-stan-brms/"><strong>Migrating from Stan and brms: Controls, Defaults, and Diagnostics</strong></a> — exact mathematical correspondence for <code>adapt_delta</code> / <code>target_accept</code>, <code>max_treedepth</code> / <code>max_depth</code>, <code>E-BFMI</code>, split R-hat, ESS, MCSE, and <code>StanAdapter</code>.</li>
+<li><a href="stable/migration-facets-conquest/#software-comparison"><strong>Compare with FACETS, ACER ConQuest, R (TAM / mirt), and Stan</strong></a> — capability matrix, JMLE / MMLE / Bayesian HMC parity, sign conventions, anchors, and posterior uncertainty.</li>
+<li><a href="stable/visualization-gallery/"><strong>Explore the Visualization Gallery</strong></a> — <code>BayesianMGMFRM.plot(x; kind = ...)</code> modes including Wright Maps, Pathway Maps, Ridge Wright Maps, and 3D MGMFRM Response Surfaces.</li>
+<li><a href="stable/interpreting-results/#manuscript-reporting-checklist"><strong>Manuscript Reporting Checklist (Methods &amp; Results)</strong></a> — what to report in a journal article, where to inspect it in <code>BayesianMGMFRM.jl</code>, and an illustrative prose template.</li>
+<li><a href="stable/bayesian-workflow/"><strong>Follow the 4-Step Bayesian Workflow</strong></a> — validate design, specify model &amp; priors, fit &amp; qualify MCSE, and report &amp; save portable JSON / joint-draw handoff receipts.</li>
+<li><a href="stable/api/"><strong>API Reference (Practitioner Layer 1 &amp; Glass-Box Layer 2)</strong></a> — unified lifecycle verbs and exact mathematical/coordinate/gradient inspection hooks.</li>
 </ul>
 
 <h2>Visual preview</h2>
 <div class="grid">
   <div class="card">
-    <a href="dev/visualization-gallery/#wright-map"><img src="dev/assets/visual-guide/wright-map.png" alt="Shared-Scale Wright Map"></a>
+    <a href="stable/visualization-gallery/#wright-map"><img src="stable/assets/visual-guide/wright-map.png" alt="Shared-Scale Wright Map"></a>
     <p><strong>1. Shared-Scale Wright Map</strong> (<code>kind = :wright</code>): person abilities, item difficulties, rater severities, and step thresholds on one logit scale.</p>
   </div>
   <div class="card">
-    <a href="dev/visualization-gallery/#pathway-map"><img src="dev/assets/visual-guide/pathway-map.png" alt="Pathway Map"></a>
+    <a href="stable/visualization-gallery/#pathway-map"><img src="stable/assets/visual-guide/pathway-map.png" alt="Pathway Map"></a>
     <p><strong>2. Location vs. Fit Pathway Map</strong> (<code>kind = :pathway</code>): location estimates against infit/outfit mean-square diagnostics.</p>
   </div>
   <div class="card">
-    <a href="dev/visualization-gallery/#wright-ridge"><img src="dev/assets/visual-guide/wright-ridge.png" alt="Ridge Posterior Wright Map"></a>
+    <a href="stable/visualization-gallery/#wright-ridge"><img src="stable/assets/visual-guide/wright-ridge.png" alt="Ridge Posterior Wright Map"></a>
     <p><strong>3. Ridge Posterior Wright Map</strong> (<code>plot_wright(...; kind = :ridge)</code>): full posterior density ridges for rater severities and item difficulties.</p>
   </div>
   <div class="card">
-    <a href="dev/visualization-gallery/#mgmfrm-response-surface"><img src="dev/assets/visual-guide/mgmfrm-response-surface.png" alt="3D Multidimensional Response Surface"></a>
+    <a href="stable/visualization-gallery/#mgmfrm-response-surface"><img src="stable/assets/visual-guide/mgmfrm-response-surface.png" alt="3D Multidimensional Response Surface"></a>
     <p><strong>4. 3D Multidimensional Response Surface</strong> (<code>kind = :response_surface</code>): expected score across two latent dimensions in an MGMFRM.</p>
   </div>
 </div>
 
-<h2>Install the matching source revision</h2>
-<p>With Julia 1.10.8 or newer, install this exact source commit (<a href="https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl/tree/ae61f103b14d8b3af6ba459b37020627dd58a98d"><code>ae61f103b14d</code></a>):</p>
+<h2>Install version 0.2.0</h2>
+<p>In Julia, create an analysis project and install the release from General.</p>
 <pre><code>using Pkg
 Pkg.activate("rating-analysis")
-Pkg.add(url="https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl",
-    rev="ae61f103b14d8b3af6ba459b37020627dd58a98d")
-using BayesianMGMFRM
-include(joinpath(pkgdir(BayesianMGMFRM), "examples", "first_analysis_v02.jl"))
-result = FirstMFRMAnalysisV02.main()</code></pre>
+Pkg.add(PackageSpec(name="BayesianMGMFRM", version=v"0.2.0"))
+using BayesianMGMFRM</code></pre>
+<p>Follow the <a href="stable/installation/">Julia installation guide</a> or the
+<a href="https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl/blob/v0.2.0/interfaces/R/BayesianMGMFRM/README.md">R installation guide</a>.
+For a permanent link to this edition, use the <a href="v0.2.0/">version 0.2.0 manual</a>.</p>
 
-<p>R users can install the <a href="https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl/tree/snapshot-v0.2-20261128-r4/interfaces/R/BayesianMGMFRM">R wrapper 0.2.0</a> and run <code>setup_mgmfrm()</code> to use the same Julia commit.</p>
 <p>Dated manual snapshots:
 <a href="preview/20261119-distribution-ci-freeze/">19 November 2026 snapshot</a> ·
 <a href="preview/20261109-entry-organization/">9 November 2026 snapshot</a> ·
