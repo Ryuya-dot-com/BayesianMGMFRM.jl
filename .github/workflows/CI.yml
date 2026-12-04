@@ -351,4 +351,4 @@ jobs:
         run: julia --startup-file=no scripts/distribution_archive_smoke.jl
       - name: Run release hygiene gate
         run: |
-          julia --startup-file=no scripts/check_release.jl --skip-tests --skip-docs --expected-version=0.2.0-DEV
+          julia --startup-file=no scripts/check_release.jl --skip-tests --skip-docs --expected-version=0.2.0

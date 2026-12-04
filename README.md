@@ -11,9 +11,9 @@ from speaking tests, music competitions and other performance assessments.
 
 **[Compare two judges in a worked example](docs/src/first-analysis.md)** using
 72 artificial ratings. You can read the result and figures without installing
-software, or [install the Julia version used in the example](docs/src/installation.md)
+software, or [install Julia and the package](docs/src/installation.md)
 to fit it yourself. R users can start with the [R walkthrough](interfaces/R/BayesianMGMFRM/README.md).
-This development version (`0.2.0-DEV`) requires Julia 1.10.8 or newer.
+Version 0.2.0 requires Julia 1.10.8 or newer.
 
 ![Estimated severity of three judges and the difference between R2 and R1](docs/src/assets/first-analysis-v02/posterior.png)
 

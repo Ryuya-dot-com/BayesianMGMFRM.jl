@@ -1,8 +1,8 @@
 # Workflow and Diagnostics API
 
-!!! note "Development manual"
+!!! note "Version 0.2.0"
     Use the [matching source and installation instructions](installation.md).
-    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
+    Each model guide gives its design requirements and interpretation limits.
 
 Use `diagnostics`/`qualify` for numerical computation, `contrast` for a substantive
 difference, and `predictive_check` for model-implied replicated ratings.

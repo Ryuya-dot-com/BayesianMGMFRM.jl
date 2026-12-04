@@ -34,9 +34,9 @@ function _bridge_provenance()
     mf_file = ap === nothing ? nothing : Base.project_file_manifest_path(ap)
     pkg_ver = try
         v = pkgversion(BayesianMGMFRM)
-        v === nothing ? "0.2.0-DEV" : string(v)
+        v === nothing ? "0.2.0" : string(v)
     catch
-        "0.2.0-DEV"
+        "0.2.0"
     end
     return (;
         package_version = pkg_ver,

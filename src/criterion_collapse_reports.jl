@@ -17,9 +17,36 @@ function _draws(t,draws)
         ["delta[$i,$k]" for k in 1:t.K-1 for i in 1:t.I];"sigma_person";"sigma_rater";"pi";
         ["class_probability[$r]" for r in 1:t.R];["branch_shift[$r]" for r in 1:t.R]]
     values=Matrix{Float64}(undef,size(draws,1),length(names))
+    ordinary=zeros(t.K); halo=similar(ordinary)
+    ell=zeros(t.R,2)
+    # Keep the dense matrix-vector product and within-rater mean in their
+    # original order. Roundoff in a shift can change ranks in folded R-hat.
+    differences=zeros(length(t.score),t.K)
+    scores=collect(0.:t.K-1)
+    shifts=zeros(length(t.score))
+    rows=[findall(==(r),t.rater) for r in 1:t.R]
+    within_rater=[zeros(length(ns)) for ns in rows]
+    branch=zeros(t.R)
     for (j,q) in enumerate(eachrow(draws))
-        x=_quantities(t,q)
-        values[j,:]=[x.theta;x.severity;vec(x.delta);x.sigma;x.pi;x.class_weights;x.branch_shift]
+        s=coordinates(t,q)
+        average=vec(sum(s.delta;dims=1))/t.I
+        fill!(ell,0)
+        for n in eachindex(t.score)
+            _class_rows!(ordinary,halo,t,s,average,n)
+            r,y=t.rater[n],t.score[n]+1
+            ell[r,1]+=ordinary[y]; ell[r,2]+=halo[y]
+            for k in 1:t.K
+                differences[n,k]=exp(halo[k])-exp(ordinary[k])
+            end
+        end
+        mul!(shifts,differences,scores)
+        for r in 1:t.R
+            within_rater[r] .= abs.(view(shifts,rows[r]))
+            branch[r]=mean(within_rater[r])
+        end
+        group=_rater_loglikelihoods(t,s,ell)
+        weights=t.halo ? exp.(s.logpi .+ view(ell,:,2) .- group) : zeros(t.R)
+        values[j,:]=[s.theta;s.severity;vec(s.delta);inv.(sqrt.(s.precision));exp(s.logpi);weights;branch]
     end
     (;names,values,fixed=Set{String}())
 end

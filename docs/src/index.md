@@ -12,8 +12,8 @@ running Julia. You do not need to study all the model families first.
 ## [Installation](@id Install-this-development-preview)
 
 To run the tutorial, follow [installation](installation.md), then return to it.
-This manual matches package **0.2.0-DEV (unreleased)** for Julia 1.10.8 or
-newer. The installation guide covers the pinned Git revision and local source trees.
+This manual matches package **0.2.0** for Julia 1.10.8 or
+newer. The installation guide covers the Julia runtime and the matching package source.
 
 ## [After the first analysis](@id find-by-task)
 

@@ -1,7 +1,7 @@
 # Reading Results and Comparing Models
 
-!!! note "Development manual"
-    Use the [matching development version](installation.md). For each result, check the design and interpretation limits in its model guide.
+!!! note "Version 0.2.0"
+    Use the [installation instructions for this version](installation.md). For each result, check the design and interpretation limits in its model guide.
 
 After [Your First Rating Analysis](first-analysis.md), check diagnostics,
 uncertainty, predictive adequacy and assumption sensitivity for the quantity you
@@ -111,13 +111,13 @@ that supply it:
 | Manuscript section | What to state explicitly | Where to inspect it in `BayesianMGMFRM.jl` | Interpretation boundary to preserve |
 | --- | --- | --- | --- |
 | **1. Data & Rating Design (Methods)** | Total ratings, number of examinees, items/tasks, and raters; intended score category range; missing-data policy (unobserved combinations omitted, never coded as zero); rating-network connectedness and category counts. | `design_summary(data)`, `validate_design(data)` (`validation.passed`, `validation.issues`), `coverage_summary(data)` | Graph connectivity permits joint scale linking under the model assumptions; it does not guarantee high precision for sparsely rated individuals or raters. |
-| **2. Model, Identification & Priors (Methods)** | Model family (e.g., standard `0.2.0-DEV` 1D isometric PCM/RSM MFRM, or a specified model extension), sign convention (`+` ability, `-` difficulty, `-` severity), identification rule (isometric zero-sum facets with estimated cohort mean and spread, or explicit reference level / hard anchors), threshold owner, and full joint prior distributions on the declared parameter scale. | `design_summary(spec).prior_summary`, `validate_design(spec).effective_model`, `contract(spec)`, `prior_predictive_check(spec; ...)` | Changing from isometric zero-sum centering to a reference level (`R1 = 0`) with the same marginal prior SDs changes the induced joint prior; hard anchors fix the origin without propagating external anchor uncertainty. |
+| **2. Model, Identification & Priors (Methods)** | Model family (e.g., standard `0.2.0` 1D isometric PCM/RSM MFRM, or a specified model extension), sign convention (`+` ability, `-` difficulty, `-` severity), identification rule (isometric zero-sum facets with estimated cohort mean and spread, or explicit reference level / hard anchors), threshold owner, and full joint prior distributions on the declared parameter scale. | `design_summary(spec).prior_summary`, `validate_design(spec).effective_model`, `contract(spec)`, `prior_predictive_check(spec; ...)` | Changing from isometric zero-sum centering to a reference level (`R1 = 0`) with the same marginal prior SDs changes the induced joint prior; hard anchors fix the origin without propagating external anchor uncertainty. |
 | **3. MCMC Sampling & Whole-Fit Qualification (Methods / Results)** | Package version and exact source revision, sampler backend (`AdvancedHMC` NUTS or `CmdStan`), chains, warmup and retained draws per chain, retained-draw sampler telemetry (divergences, max-treedepth hits, nonfinite log-densities, minimum `E-BFMI`), and worst-case parameter diagnostics (`max rank-normalized split R-hat`, `min bulk ESS`, `min tail ESS`). | `qualify(fit)` (`.qualified`, `.max_rhat`, `.min_bulk_ess`, `.min_tail_ess`, `.n_divergences`), `diagnostics(fit)` (`.sampler`, `.warmup`, `.model`), `sampler_controls(fit)` | Passing numerical diagnostics means these checks found no flagged sampling failure; it is not proof that all modes were explored or convergence was achieved, and it does not establish model adequacy, construct validity, or repeated-sampling coverage. Report warmup issues separately rather than hiding them. |
 | **4. Focal Estimates, Contrasts & MCSE (Results)** | Posterior mean/median and equal-tailed credible interval (stating the probability mass, e.g., 90% or 95% ETI, and the logit or probability unit), directional or ROPE probabilities (`P(left - right > 0)`), **and the Monte Carlo standard error (MCSE) of both the mean and the interval endpoints**. | `posterior_summary(fit)`, `facet_summary(fit; facet = ...)`, `posterior_mcse(fit)`, `contrast(fit; facet = ..., left = ..., right = ...)` (`.mean`, `.lower`, `.upper`, `.mcse`), `reliability(fit)`, `ranking(fit)`, `classification(fit; cutoff = ...)` | Compute differences within each joint posterior draw (`contrast`), never by subtracting marginal interval endpoints. An interval crossing zero leaves the direction unresolved; it does not prove two raters or items are equivalent unless a justified equivalence region (ROPE) is established. |
 | **5. Predictive Fit, Comparison & Prior Sensitivity (Results)** | Posterior predictive discrepancy checks (stating what is conditioned on), posterior-integrated vs. plug-in `Infit`/`Outfit`, leave-one-out cross-validation (`PSIS-LOO` `elpd_loo`, `se_elpd_loo`, and `pareto_k` tail warnings) or observation-bound `compare_models`, and sensitivity of focal conclusions across defensible alternative priors. | `diagnostics(fit; kind = :fit_statistics, by = ...)`, `predictive_check(fit)`, `criteria(fit)`, `compare_models(...)`, `prior_sensitivity(...)`, `BayesianMGMFRM.plot(fit; kind = ...)` | Predictive agreement on observed counts can occur by construction when free parameters match those counts. Small LOO differences relative to their SE do not decisively select a mechanism. |
 | **6. Reproducibility & Archival Artifacts (Data/Code Availability)** | Julia version, `Project.toml` and `Manifest.toml`, package source commit/digest, random seeds, and SHA-256 verified portable handoff / computed JSON reports. | `save_fit` / `load_fit` (same-environment native cache), `BayesianMGMFRM.PortableHandoff.export_handoff` / `save_handoff` / `load_handoff` (cross-environment joint-draw JSON with `handoff_bundle_sha256`; readable in R via `read_handoff_mgmfrm`), `save_report` / `load_report` | Native `.jls` files require the original Julia and package environment; share SHA-256 verified `PortableHandoff` JSON files (plus whole-file SHA-256 receipts when auditing displayed prior metadata) for cross-environment inspection. |
 
-### Illustrative reporting template (standard `0.2.0-DEV` 1D isometric partial-credit MFRM)
+### Illustrative reporting template (standard 1D isometric partial-credit MFRM)
 
 This template uses the 72 **artificial teaching ratings** from
 [Your First Rating Analysis](first-analysis.md) (`examples/first_analysis_v02.jl`,
@@ -388,7 +388,7 @@ estimators; stored reports using them are not relabelled as standard PSIS.
 
 The current [common comparison guide](common_prediction_comparison.md) describes
 saved-fit scoring, explicit refit requests and complete-fold comparison across
-supported types. This unreleased candidate retains missing folds and warnings.
+supported types. The comparison retains missing folds and warnings.
 Opt-in delta MCSE measures numerical error, not data-sampling SE. Automatic
 multi-model refitting, winners and new-level prediction remain unavailable.
 Family, dimension and Q comparisons have distinct compatibility checks;
@@ -455,8 +455,7 @@ contrasts, MCSE, failed variants, interval/ridge views and verified exports.
 The reporting question should determine the statistic. “Do two raters give the
 same scores?”, “Can we distinguish persons?”, and “Does a rater treat one group
 differently?” are different questions. A single coefficient cannot answer all
-three. The following assessment covers the current development candidate; an
-available function is not evidence that every model family supports it.
+three. The sections below describe which model families support each operation in 0.2.0.
 
 ### What kind of bias is being investigated?
 

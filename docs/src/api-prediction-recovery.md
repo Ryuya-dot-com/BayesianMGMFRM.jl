@@ -1,8 +1,8 @@
 # Prediction and Recovery API
 
-!!! note "Development manual"
+!!! note "Version 0.2.0"
     Use the [matching source and installation instructions](installation.md).
-    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
+    Each model guide gives its design requirements and interpretation limits.
 
 These functions operate on existing data specifications, saved fits, or
 evaluation records and are not yet part of a registered release. Use

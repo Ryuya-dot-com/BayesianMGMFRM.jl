@@ -1,8 +1,8 @@
 # Model Equations
 
-!!! note "Development manual"
+!!! note "Version 0.2.0"
     Use the [matching source and installation instructions](installation.md).
-    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
+    Each model guide gives its design requirements and interpretation limits.
 
 This is a reference for readers who have seen the
 [worked probability example](rating-model-theory.md). Code using `spec` or a fit
@@ -82,7 +82,7 @@ These routes must be distinguished before assigning priors:
 
 | Route | Location and step conventions without user hard anchors | Prior meaning |
 | --- | --- | --- |
-| Primary `0.2.0-DEV` scalar `mfrm_spec(...; prior = :default)` (`identification = :isometric`) | Item difficulties, rater severities, and shared/item-owned steps sum to zero via orthonormal Helmert bases; person locations centered around estimated `population_mean` ``\mu_\theta`` with estimated SD `residual_sd[person]` ``\sigma_\theta``. | Exact label-permutation-invariant equal marginal prior SD (`1.0` logit) on every constrained facet and step coordinate; ``\mu_\theta \sim \mathcal{N}(0, 2.5)`` and ``\sigma_\theta \sim \mathrm{LogNormal}(0, 0.5)``. |
+| Primary `0.2.0` scalar `mfrm_spec(...; prior = :default)` (`identification = :isometric`) | Item difficulties, rater severities, and shared/item-owned steps sum to zero via orthonormal Helmert bases; person locations centered around estimated `population_mean` ``\mu_\theta`` with estimated SD `residual_sd[person]` ``\sigma_\theta``. | Exact label-permutation-invariant equal marginal prior SD (`1.0` logit) on every constrained facet and step coordinate; ``\mu_\theta \sim \mathcal{N}(0, 2.5)`` and ``\sigma_\theta \sim \mathrm{LogNormal}(0, 0.5)``. |
 | Reference-coded scalar `family=:mfrm`, `BayesianMGMFRM.Legacy.MFRMPrior` (`identification = :reference`) | First item and rater levels fixed at zero; person locations free; shared RSM or item-owned PCM steps sum to zero. | Independent zero-centered normals on free coordinates. Fixed reference coordinates have no prior density. The final step is minus the sum of the free steps. |
 | Fixed-coefficient multidimensional MFRM, `BayesianMGMFRM.Legacy.MFRMPrior` | Active Q coefficients one; rater severities sum to zero; item and person locations prior-anchored; item-owned PCM steps. | Independent free-coordinate normals, including R-1 free severities. The reconstructed rater and step need not have the same variance as free entries. |
 | The preceding route with `Models.ExchangeablePrior` | Same likelihood and constraints. | A normalized exchangeable centered rater prior replaces the free-rater prior. Item, ability and free-step priors retain their previous meanings. |
@@ -90,7 +90,7 @@ These routes must be distinguished before assigning priors:
 
 ### Isometric Helmert 1D MFRM (`prior = :default`) and why over-anchoring biases off-target panels
 
-In `0.2.0-DEV`, the recommended unanchored 1D Bayesian MFRM specification
+In `0.2.0`, the recommended unanchored 1D Bayesian MFRM specification
 (`mfrm_spec(table; ..., prior = :default)` or `mfrm_spec(data; identification = :isometric)`)
 separates overall cohort location and spread from symmetric zero-sum facet subspaces:
 

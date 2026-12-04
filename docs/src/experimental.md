@@ -1,8 +1,8 @@
 # [Model Extensions](@id Experimental-Models)
 
-!!! note "Development manual"
+!!! note "Version 0.2.0"
     Use the [matching source and installation instructions](installation.md).
-    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
+    Each model guide gives its design requirements and interpretation limits.
 
 **Choose the model before its controls.** Use [additive facets](additive-facets.md)
 for additional scalar main effects; the fixed-coefficient sections here for
@@ -57,7 +57,8 @@ estimated ability SDs, and the tier depends on those choices:
 | --- | --- |
 | `scale_identification = :geometric_mean_one` (default) or `:anchor_item`; pure Q with at least two pure items per dimension; additive aggregation; two dimensions, independent or `correlation = :lkj`; item or rater steps; `logit_scale = 1.7` (default) or `1.0` | Supported for estimation when `validate_design(target).domain_scoped_regime.regime_passed` is `true` |
 | Three dimensions | Experimental: with the default sampling budget, 43 of 50 standard three-dimensional fits met all convergence checks; the remaining seven had R-hat above 1.01 |
-| One dimension, cross-loaded items, `aggregation = :softmin` or prior-only scale identification | Experimental: not covered by the current evidence |
+| Cross-loaded items, including `aggregation = :softmin` | Experimental. The two-skill comparison below measures prediction for a known rater on two cross-loaded items. |
+| One dimension or prior-only scale identification | Experimental |
 
 
 For **explicit priors**, the following Julia estimation operations are
@@ -779,6 +780,19 @@ indistinguishable (``\Delta\mathrm{ELPD} = +0.05 \pm 1.28``). Shared
 passage comprehension effects ([person-by-testlet dependence](person-testlet.md))
 can also induce correlated low scores across items and require repeated tasks to
 separate from item-level bottlenecks.
+
+In a paired simulation, 90 people each received scores from three of six
+raters on four single-skill items and two items requiring both skills. The
+skill correlation was 0.35. For each item requiring both skills, the
+models predicted the expected 0–4 score from a fourth rater who had scored
+other people. When the weaker skill limited scoring (true κ = 2), estimating
+κ lowered the mean root mean square error (RMSE) from 0.2482 to 0.2226 points across 50
+datasets. When the skills averaged together, estimating κ increased mean
+RMSE from 0.2079 to 0.2101. All 250 fits contributed, including three that
+exceeded the R-hat threshold. Even with a true κ of 2, its 95% posterior
+interval averaged 5.42 units wide. Use this comparison to interpret
+prediction under these scoring rules. Inferring the rule of an individual
+rubric from its estimated κ remains Experimental.
 
 ### Dense 2D reproduction, axis orientation, and external-software boundaries
 

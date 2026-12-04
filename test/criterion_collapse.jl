@@ -47,6 +47,9 @@ end
             @test C.logprior(t,qq)≈lp atol=1e-12
             @test L.logdensity(t,qq)≈lp+o.loglikelihood atol=1e-12
             grad=B.ForwardDiff.gradient(x->L.logdensity(t,x),qq)
+            analytic_lp, analytic = L.logdensity_and_gradient(t, qq)
+            @test abs(analytic_lp - L.logdensity(t, qq)) <= 1e-13
+            @test maximum(abs, analytic - grad) <= 1e-13
             ref=[(L.logdensity(t,qq.+[k==j ? 1e-5 : 0. for k in eachindex(qq)])-
                 L.logdensity(t,qq.-[k==j ? 1e-5 : 0. for k in eachindex(qq)]))/2e-5 for j in eachindex(qq)]
             @test grad≈ref atol=2e-8 rtol=2e-8
@@ -74,6 +77,12 @@ end
         @test L.logdensity(t,q)==L.logdensity(st,q)
         # Fixed artificial points check aggregation, not posterior precision.
         raw=reduce(vcat,[permutedims(q.*(.8+.01j)) for j in 1:20])
+        summaries=C._draws(t,raw)
+        for (j,z) in enumerate(eachrow(raw))
+            ref=C._quantities(t,z)
+            expected=[ref.theta;ref.severity;vec(ref.delta);ref.sigma;ref.pi;ref.class_weights;ref.branch_shift]
+            @test summaries.values[j,:] == expected
+        end
         out=C._category_rows(t,raw,2,10000)
         for row in out.rows
             r=findfirst(==(row.rater),t.data.rater_levels);i=findfirst(==(row.criterion),t.data.item_levels)

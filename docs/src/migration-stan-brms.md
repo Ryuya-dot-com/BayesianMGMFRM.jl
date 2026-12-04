@@ -1,8 +1,8 @@
 # Migrating from Stan and brms: Controls, Defaults, and Diagnostics
 
-!!! note "Development manual"
+!!! note "Version 0.2.0"
     Use the [matching source and installation instructions](installation.md).
-    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
+    Each model guide gives its design requirements and interpretation limits.
 
 Researchers coming from **`brms`**, **`rstan`**, **`cmdstanr`**, **`cmdstanpy`**,
 **`posterior`**, **`loo`**, and **`priorsense`** already know Hamiltonian Monte

@@ -6,9 +6,7 @@ exact source revision, Julia version and complete dependency environment with
 an analysis. The [supported scope](scope.md) describes model/prior/backend
 combinations; publication does not extend those combinations.
 
-This manual matches the accompanying **`0.2.0-DEV (unreleased)`** development
-source tree rather than the earlier `0.1.2` snapshot
-(`20261119-distribution-ci-freeze`). Preserve the exact Git commit (or source
+This manual accompanies **version 0.2.0**. Preserve the exact Git commit (or source
 archive and its separate SHA-256 receipt) together with your analysis project's
 `Project.toml` and `Manifest.toml`. Your own analysis project records its
 resolved dependencies; it does not inherit the original native-fit environment.
@@ -29,17 +27,11 @@ draws or a refittable model.
 
 ## Cite the source used
 
-Use the `CITATION.cff` supplied with the source you actually used. The current
-development version is `0.2.0-DEV (unreleased)`; no release date or version DOI is
-assigned to it. Record the exact Git revision or an archived source snapshot
-alongside the version. A package version alone cannot distinguish development
-revisions. Keep the source archive with the analysis when a revision cannot
-identify local modifications.
-
-For a published release, use that release's citation metadata and verified
-version DOI when one exists. Do not transfer an earlier release's date or DOI
-to a development snapshot. Cite the measurement-model sources appropriate to
-the analysis separately, as listed in [Model Equations](model-equations.md).
+Use the authors, version and date in the `CITATION.cff` supplied with the
+release you used. If you used a development revision, include its exact Git
+commit. If you modified the code, keep a copy of that source with the analysis.
+Cite the measurement-model sources for your analysis separately.
+[Model equations and sources](model-equations.md)
 
 ## Preserve the statistical target
 

@@ -1,8 +1,8 @@
 # Fitting and Artifact API
 
-!!! note "Development manual"
+!!! note "Version 0.2.0"
     Use the [matching source and installation instructions](installation.md).
-    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
+    Each model guide gives its design requirements and interpretation limits.
 
 This reference assumes a prepared specification or an existing fit. Start with
 [the fitting guide](fitting.md) for a complete route. “No fitting” means no MCMC;

@@ -2,7 +2,7 @@
 
 **Is rater R2 more severe than R1, after accounting for the people and tasks
 they rated?** This walkthrough answers that question using supplied teaching
-data on the standard `0.2.0-DEV` one-dimensional many-facet Rasch model
+data on the standard `0.2.0` one-dimensional many-facet Rasch model
 (`prior = :default`). You can read the figures without installing anything.
 To run the analysis yourself, complete [installation](installation.md) first,
 then follow the Julia code below.
@@ -207,7 +207,7 @@ the full `handoff.json` in your local output folder).
 
 ## [Recommended standard specification for your own unanchored ratings](@id recommended-standard-specification)
 
-The walkthrough above already uses the recommended standard `0.2.0-DEV`
+The walkthrough above already uses the recommended standard `0.2.0`
 specification (`prior = :default`) for unanchored 1D ratings. To adapt it to
 your own CSV table, continue with
 [reading and validating your rating table](data-validation.md#import-csv) and

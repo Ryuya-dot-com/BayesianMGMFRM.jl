@@ -5,9 +5,9 @@
 
 # Saved Prediction, Model Comparison and Recovery
 
-!!! note "Development manual"
+!!! note "Version 0.2.0"
     Use the [matching source and installation instructions](installation.md).
-    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
+    Each model guide gives its design requirements and interpretation limits.
 
 **These are separate recipes, not a single script.** Begin with saved-fit
 comparison if you have compatible fits and persistent rating IDs. K-fold recipes
@@ -644,7 +644,7 @@ therefore does not justify selecting a dimension count, declaring equivalence,
 or ignoring diagnostic warnings. No automatic extension of a fit, precision
 threshold, confidence interval or model ranking is performed.
 
-Preparation and scoring use the unreleased `v2` schemas, which retain the complete
+Preparation and scoring use the `v2` schemas, which retain the complete
 fold roster and content hashes. Rebuild older candidate preparations/scores from
 the same specification/split and rescore their matching saved fits; no new MCMC
 is required. Fit-cache formats and fold-request `v1` remain unchanged. Hashes

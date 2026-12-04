@@ -1080,9 +1080,9 @@ end
 function _cr5_effective_model(spec)
     pkg_ver = try
         v = pkgversion(@__MODULE__)
-        v === nothing ? "0.2.0-DEV" : string(v)
+        v === nothing ? "0.2.0" : string(v)
     catch
-        "0.2.0-DEV"
+        "0.2.0"
     end
     if spec isa AdditiveFacets.MRCMLTarget
         sr = spec.spec_record

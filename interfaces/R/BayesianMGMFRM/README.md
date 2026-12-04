@@ -17,6 +17,9 @@ library(BayesianMGMFRM)
 setup_mgmfrm(project = file.path("rating-analysis", "r-bridge"), source_dir = ".")
 ```
 
+If setup reports a missing `libcrypto` or `libssl` on macOS, see
+[Select Julia for R on macOS](#select-julia-for-r-on-macos).
+
 In the example data, each row records a `score` for one `person` on one `item`
 from one `rater`. The possible scores are the integers 0 through 3.
 The following call fits a one-dimensional Bayesian many-facet Rasch model:
@@ -33,6 +36,28 @@ means R2 is stricter. If the credible interval extends to both sides of zero,
 these ratings leave the direction uncertain. For your own data, supply the
 possible score categories and map your column names with `person`, `item`,
 `rater` and `score`. See `?fit_mgmfrm` for named facets and model options.
+
+## Select Julia for R on macOS
+
+RStudio and Terminal can find different Julia installations. A Homebrew Julia
+1.12.5 build failed to load OpenSSL when started from R. With the official
+Juliaup installation, run these commands in Terminal to get the executable
+path for Julia 1.13.4. [Install Juliaup](https://julialang.org/install/)
+
+```sh
+juliaup add 1.13.4
+julia +1.13.4 --startup-file=no -e 'println(joinpath(Sys.BINDIR, "julia"))'
+```
+
+Start a fresh R session in the extracted package directory. Replace the example
+path below with the full path printed in Terminal. This example gives Julia
+1.13 its own project. Use the same project when you return to the analysis.
+
+```r
+library(BayesianMGMFRM)
+setup_mgmfrm(project = file.path("rating-analysis", "r-bridge-1.13"),
+             source_dir = ".", julia = "/full/path/from/Terminal/julia")
+```
 
 ## Return to the same analysis
 

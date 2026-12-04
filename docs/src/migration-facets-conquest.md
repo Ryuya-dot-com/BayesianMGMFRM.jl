@@ -1,8 +1,8 @@
 # Migrating from FACETS and ACER ConQuest
 
-!!! note "Development manual"
+!!! note "Version 0.2.0"
     Use the [matching source and installation instructions](installation.md).
-    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
+    Each model guide gives its design requirements and interpretation limits.
 
 This page maps the smallest genuinely overlapping many-facet models from
 FACETS and ACER ConQuest to `BayesianMGMFRM.jl`. It is a semantic migration
@@ -698,7 +698,7 @@ the package rows instead of joining only by row order.
 
 ## Important non-equivalences
 
-| Axis | FACETS | ACER ConQuest | `BayesianMGMFRM.jl` `0.2.0-DEV` |
+| Axis | FACETS | ACER ConQuest | `BayesianMGMFRM.jl` `0.2.0` |
 | --- | --- | --- | --- |
 | Estimator | Primarily JMLE/UCON, with a specialized PMLE path | Marginal maximum likelihood using EM and numerical integration by default; JML and Monte Carlo integration are selectable | Bayesian NUTS by default (`prior = :default` or explicit `prior_sd`); explicit 1D frequentist `method = :mmle` and `method = :jmle` (`Experimental`) on the same compiled design |
 | Person treatment | Person is another measured facet | Person/case ability is latent under MML, or jointly estimated under JML | Hierarchical person random effects (`population_mean`, `residual_sd[person]`) under default Bayesian 1D MFRM; Gaussian quadrature under `:mmle`; joint ability estimates under `:jmle` |
@@ -887,7 +887,7 @@ or `Half-t(df = 3–4)` scale priors recommended; `Half-Cauchy` and `Laplace` ar
 excluded from recommended presets—see [Scope and Releases](scope.md#dff-priors-and-non-goals)).
 
 Three capabilities of FACETS and ACER ConQuest are **explicitly non-goals** of
-`BayesianMGMFRM.jl` `0.2.0-DEV`:
+`BayesianMGMFRM.jl` `0.2.0`:
 
 1. **High-dimensional frequentist MML and survey-weighted multidimensional latent regression:**
    `method = :mmle` and `method = :jmle` are 1D estimators; use ACER ConQuest for

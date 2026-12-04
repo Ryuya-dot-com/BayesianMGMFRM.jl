@@ -3,8 +3,11 @@
 Does a judge distinguish the criteria, or use the same criterion profile across
 all of them? `Models.CriterionCollapse` fits one specific explanation for
 halo-like ratings: a **constant latent class for each rater** that replaces
-criterion-specific steps with their average. It is a scalar model,
-not an automatic detector or a rule for excluding judges.
+criterion-specific steps with their average. This **Experimental** workflow
+lets you use a judge's posterior class probability to select ratings for
+closer inspection. Compare how that judge scored the same performances on
+different criteria and how often they used the middle categories. The accuracy
+of a rule that flags judges at a particular probability remains uncalibrated.
 
 The mechanism follows the mixture Rasch facets work of
 [Jin and Chiu (2022)](https://doi.org/10.3758/s13428-021-01721-3) and the
@@ -66,7 +69,8 @@ teaching-example numerical limits, not effect-size or classification cutoffs.
 
 The default runs chains serially. With multiple Julia threads, specify
 `chain_execution=:threads, max_parallel_chains=2` for bounded concurrent chains.
-The target uses ForwardDiff and the package's NUTS runner, with separate chain
+The NUTS runner uses the analytic gradient of the rater-level mixture by default.
+Pass `ad_backend=:ForwardDiff` to use automatic differentiation. Both use separate chain
 streams and retained warmup telemetry. More workers consume more memory;
 threading does not guarantee proportional speedup. Counts, seed and prior remain
 explicit. There is no automatic retry or draw extension.
@@ -101,13 +105,24 @@ must not be multiplied to form a joint probability: the shared class induces
 dependence. The explicit workspace budget bounds the category accumulation;
 restored samples, per-draw probabilities and diagnostics require further memory.
 
-Low class support does not establish good category fit or absence of other
-mechanisms. In a small existing centrality-only example, class support stayed
-low despite a category-use discrepancy. A separate ordinary example's class
-probability changed when the step prior widened. These examples motivate
-checking plausible competing explanations and prior sensitivity; they do not
-estimate classification accuracy, false-positive rates or calibration. The
-original ID-generated example also retained ambiguous class probabilities.
+**Which ratings would you read first?** In a simulation with 12 judges, four
+criteria, 120 people and three people scored across panels, one judge who
+rated the shared people used the same profile across criteria. The other
+judges retained the differences between criteria. The judge using the
+shared profile had the highest probability in 194 of 200 datasets and reached 0.80 in
+166. When every judge kept the criterion differences, someone reached 0.80
+in 4 of 200 datasets under the same allocation.
+
+At 60 people and three shared people, a judge who favored middle scores while
+retaining criterion differences ranked first in 10 of 50 datasets and reached
+0.80 in none. When the criteria themselves had similar profiles and one judge
+used their average, the true judge ranked first in only 10 of 50 datasets under
+the Beta(1,1) prevalence prior. Only five of those fits passed whole-fit
+diagnostics, and the true judge ranked first in none of the five. These two
+adverse conditions were studied only at 60 people. Use the probabilities to
+choose ratings to read alongside the observed category counts for each
+criterion. Check diagnostics and sensitivity to the prevalence prior before
+interpreting the order. This use remains **Experimental**.
 
 An alternative with rater-specific category effects can reproduce middle-score
 usage through its estimating equations. Such a fitted match does not identify

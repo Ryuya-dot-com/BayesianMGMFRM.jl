@@ -1,11 +1,12 @@
 cff-version: 1.2.0
-message: "Please cite the software version and exact development revision or source snapshot you used. For a released version, use the citation metadata supplied with that release."
+message: "Please cite the version of BayesianMGMFRM.jl used in your analysis."
 type: software
 title: "BayesianMGMFRM.jl: Bayesian many-facet Rasch measurement in Julia"
 authors:
   - family-names: "Komuro"
     given-names: "Ryuya"
-version: "0.2.0-DEV"
+version: "0.2.0"
+date-released: 2026-12-04
 license: "MIT"
 repository-code: "https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl"
 url: "https://github.com/Ryuya-dot-com/BayesianMGMFRM.jl"

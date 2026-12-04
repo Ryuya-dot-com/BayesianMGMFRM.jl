@@ -96,7 +96,7 @@ function initial(t::Target)
 end
 
 L.dimension(t::Target)=t.P+t.R-2+t.I*(t.K-1)+2+Int(t.halo)
-L.capabilities(::Type{Target})=L.LogDensityOrder{0}()
+L.capabilities(::Type{Target})=L.LogDensityOrder{1}()
 softplus(x)=x>zero(x) ? x+log1p(exp(-x)) : log1p(exp(x))
 function logadd(a,b)
     # Both exponential terms retain their derivative when the components tie.
@@ -222,7 +222,7 @@ struct MaskedTarget
 end
 
 L.dimension(t::MaskedTarget)=L.dimension(t.base)
-L.capabilities(::Type{MaskedTarget})=L.LogDensityOrder{0}()
+L.capabilities(::Type{MaskedTarget})=L.LogDensityOrder{1}()
 function B._check_source_fixture_raw_vector(t::MaskedTarget,q::AbstractVector)
     coordinates(t.base,q);nothing
 end
@@ -255,6 +255,8 @@ function L.logdensity(t::MaskedTarget,q::AbstractVector{<:Real})
         oftype(float(q[1]),-Inf)
     end
 end
+
+include("criterion_collapse_gradient.jl")
 
 function _masked_heldout_logprobs(t::MaskedTarget,draws::AbstractMatrix{<:Real})
     S=size(draws,1);out=zeros(Float64,S)
@@ -314,7 +316,7 @@ end
 function fit(target::MaskedTarget;ndraws::Int,warmup::Int,chains::Int,seed,
         target_accept::Union{Nothing,Real}=nothing,adapt_delta::Union{Nothing,Real}=nothing,
         max_depth::Union{Nothing,Int}=nothing,max_treedepth::Union{Nothing,Int}=nothing,
-        step_size=.03,init_jitter=.1,
+        step_size=.03,init_jitter=.1,ad_backend::Symbol=:analytic,
         progress::Union{Bool,B.SamplingProgress}=false,chain_execution::Symbol=:serial,max_parallel_chains::Int=chains)
     ta_res,md_res=B._resolve_stan_nuts_aliases(;target_accept,adapt_delta,default_target_accept=.9,
         max_depth,max_treedepth,default_max_depth=10,caller="fit",backend=:advancedhmc)
@@ -322,7 +324,7 @@ function fit(target::MaskedTarget;ndraws::Int,warmup::Int,chains::Int,seed,
     rec=_masked_target_record(target)
     mt=_restore_masked_target(rec)
     run=B._run_generalized_candidate_advancedhmc(mt,initial(mt);ndraws,warmup,chains,seed,
-        target_accept,max_depth,step_size,init_jitter,ad_backend=:ForwardDiff,record_warmup=true,
+        target_accept,max_depth,step_size,init_jitter,ad_backend,record_warmup=true,
         progress,chain_execution,max_parallel_chains)
     body=(;schema=SCHEMA_MASKED,target=rec,target_identity=B._cache_hash(rec),scope=SCOPE,run)
     result=merge(body,(;content_hash=B._cache_hash(body)))
@@ -362,14 +364,14 @@ end
 function fit(target::Target;ndraws::Int,warmup::Int,chains::Int,seed,
         target_accept::Union{Nothing,Real}=nothing,adapt_delta::Union{Nothing,Real}=nothing,
         max_depth::Union{Nothing,Int}=nothing,max_treedepth::Union{Nothing,Int}=nothing,
-        step_size=.03,init_jitter=.1,
+        step_size=.03,init_jitter=.1,ad_backend::Symbol=:analytic,
         progress::Union{Bool,B.SamplingProgress}=false,chain_execution::Symbol=:serial,max_parallel_chains::Int=chains)
     ta_res,md_res=B._resolve_stan_nuts_aliases(;target_accept,adapt_delta,default_target_accept=.9,
         max_depth,max_treedepth,default_max_depth=10,caller="fit",backend=:advancedhmc)
     target_accept=ta_res;max_depth=md_res
     t=_restore_target(_target_record(target))
     run=B._run_generalized_candidate_advancedhmc(t,initial(t);ndraws,warmup,chains,seed,
-        target_accept,max_depth,step_size,init_jitter,ad_backend=:ForwardDiff,record_warmup=true,
+        target_accept,max_depth,step_size,init_jitter,ad_backend,record_warmup=true,
         progress,chain_execution,max_parallel_chains)
     record=_target_record(t)
     body=(;schema=SCHEMA,target=record,target_identity=B._cache_hash(record),scope=SCOPE,run)

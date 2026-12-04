@@ -370,7 +370,7 @@ the conceptual explanation and reading order. Blocks marked as *doctests* are
 examples whose displayed results can be checked during documentation builds.
 Merely opening help does not run those checks.
 
-For an executable first example in this development checkout, run:
+For an executable first example in the package source directory, run:
 
 ```sh
 julia --project=. examples/inspect_ratings.jl

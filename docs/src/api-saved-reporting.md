@@ -190,10 +190,9 @@ cache's exact diagnostic checks. Preserve and restore the complete original
 to read saved results. Export a portable report in the original environment when
 the recipient only needs the computed results.
 
-### What the development version has actually verified
+### [Environments used to restore saved results](@id What-the-development-version-has-actually-verified)
 
-This manual describes package **`0.2.0-DEV (unreleased)`** from the matching
-local development source tree. Earlier development snapshots used version
+This manual describes **version 0.2.0**. Earlier development snapshots used version
 `0.1.2` (such as `20261119-distribution-ci-freeze`); the version string alone
 does not identify the code. Keep the exact source revision and project
 environment, as explained in [Versions and Saved Results](registration.md).

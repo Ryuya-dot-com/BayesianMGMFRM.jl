@@ -76,7 +76,7 @@ does not provide free-discrimination, guessing or multidimensional IRT.
 ## First MFRM analysis
 
 The complete beginner example is [Your First Rating Analysis](first-analysis.md)
-(`examples/first_analysis_v02.jl`, standard `0.2.0-DEV` isometric 1D MFRM with
+(`examples/first_analysis_v02.jl`, standard `0.2.0` isometric 1D MFRM with
 `prior = :default`). The following recipes operate on `analysis.directory` from
 a completed run of `analysis = FirstMFRMAnalysisV02.main()`.
 
@@ -1211,8 +1211,7 @@ Use a new output directory. If one fit fails, any earlier saved fit remains.
 
 Read [matched fixed and estimated item slopes](experimental.md#Matched-fixed-and-estimated-item-slopes)
 for the equation, inactive prior inputs, free-coordinate order and common
-heldout comparison workflow. This is an unreleased candidate example; obtain
-it from the same candidate checkout as the package.
+heldout comparison workflow. Use the example bundled with the installed package.
 
 ## Mean-profile prior example
 

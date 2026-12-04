@@ -1,8 +1,8 @@
 # Long-Format Data and Pre-Fit Validation
 
-!!! note "Development manual"
+!!! note "Version 0.2.0"
     Use the [matching source and installation instructions](installation.md).
-    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
+    Each model guide gives its design requirements and interpretation limits.
 
 **Start with the scalar case:** one row records one observed score on one
 criterion/item, from one rater, for one person. Several criterion scores for the
@@ -206,7 +206,7 @@ are distinct facets of an additive model, both can be named explicitly in the
 ### Continue with a scalar specification
 
 For one ability dimension and item-specific category steps, continue on the
-standard `0.2.0-DEV` isometric specification directly from your imported
+standard `0.2.0` isometric specification directly from your imported
 `ratings` table. This constructs the specification, checks design rank and
 connectedness, and reports the prior implications without fitting:
 

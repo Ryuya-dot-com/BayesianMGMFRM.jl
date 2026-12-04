@@ -1,8 +1,8 @@
 # Custom Stan Adapter and Portable Joint-Draw Handoffs
 
-!!! note "Development manual"
+!!! note "Version 0.2.0"
     Use the [matching source and installation instructions](installation.md).
-    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
+    Each model guide gives its design requirements and interpretation limits.
 
 Researchers who author custom Stan programs (`.stan`) or already hold CmdStan
 output chains (`.csv`) can feed their posterior draws directly into the

@@ -771,7 +771,7 @@ function release_scope_summary(; include_evidence::Bool = false)
         unsupported_claims = Tuple(row.claim for row in blocked_claims))
     evidence_rows = include_evidence ? _release_scope_evidence_rows() : NamedTuple[]
     development_version = string(pkgversion(@__MODULE__))
-    development_phase = development_version in ("0.1.2", "0.2.0-DEV") ?
+    development_phase = development_version in ("0.1.2", "0.2.0-DEV", "0.2.0") ?
         :v0_1_2_fixed_q_productionization :
         :release_scope_phase_update_required
     return (;

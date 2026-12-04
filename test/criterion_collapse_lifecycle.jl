@@ -123,6 +123,19 @@ end
 
     qm = result.run.draws[3, :]
     qo = qm[1:end-1]
+    for (target, point) in ((t, qm), (mt_mix, qm), (mt_ord, qo))
+        adapter = B._logdensity_gradient_target(target, point, :analytic).target
+        first_value, first_gradient = L.logdensity_and_gradient(adapter, point)
+        for input in (2point, zero(point), point)
+            @test L.logdensity_and_gradient(adapter, input) == L.logdensity_and_gradient(target, input)
+        end
+        @test (first_value, first_gradient) == L.logdensity_and_gradient(target, point)
+    end
+    for (target, point) in ((mt_mix, qm), (mt_ord, qo))
+        value, score = L.logdensity_and_gradient(target, point)
+        @test abs(value - L.logdensity(target, point)) <= 1e-13
+        @test maximum(abs, score - B.ForwardDiff.gradient(x -> L.logdensity(target, x), point)) <= 1e-13
+    end
     # Mixture training log-posterior matches exact 2^R enumeration on retained rows
     @test L.logdensity(mt_mix, qm) ≈ C.logprior(t, qm) + log(enumerate_lik(t, qm, mt_mix.retained; ordinary = false)) atol = 1e-13
     # All-ordinary training log-posterior integrates pi analytically over Beta(a,b), matching t.base (halo=false) prior + ordinary retained rows

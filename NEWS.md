@@ -1,6 +1,6 @@
 # BayesianMGMFRM.jl release notes
 
-## 0.2.0-DEV (unreleased)
+## 0.2.0 (2026-12-04)
 
 ### Updating an existing analysis
 
@@ -31,6 +31,14 @@
   estimation. The correlated two-trait model with an explicit raw prior and
   `Correlated3D` with unit population SDs have their own design checks.
   [Model specifications](docs/src/experimental.md)
+- When a judge gives similar scores across criteria, use their posterior class
+  probability to choose ratings to inspect. Check the scores by criterion for
+  middle-category use. This use is Experimental. A probability of 0.80 was a
+  comparison point in simulations and does not establish a cutoff for flagging
+  judges. [Criterion scoring](docs/src/criterion-collapse.md)
+- For an item that uses two skills, compare predictions when the skills average
+  together and when the weaker skill limits the score. This comparison remains
+  Experimental. [Two-skill scoring](docs/src/experimental.md#choosing-an-ordinal-aggregation-rule-for-multi-skill-rubrics)
 - For paired ratings, `JointRatings` supports within-criterion contrasts and
   `OrdinalAssociation` estimates the common adjacent log odds ratio. These
   operations have Domain-Scoped support when their design checks pass.
@@ -61,7 +69,7 @@
 
 ## 0.1.2 (unreleased)
 
-Changes developed for this version are included in `0.2.0-DEV`.
+Changes developed for this version are included in `0.2.0`.
 
 ## 0.1.1
 

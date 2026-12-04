@@ -6,9 +6,9 @@ mixed binary/ordinal supports. First follow the practitioner example to see the
 required event rows and explicit priors. Fitting begins only at `fit`; the
 numerical parameterization section explains advanced choices and their limits.
 
-!!! note "Development manual"
+!!! note "Version 0.2.0"
     Use the [matching source and installation instructions](installation.md).
-    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
+    Each model guide gives its design requirements and interpretation limits.
 
 When raters evaluate each performance or entity across $D \ge 2$ criteria that
 may have **different numbers of score categories** ($K_c \ge 2$, including

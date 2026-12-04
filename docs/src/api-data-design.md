@@ -1,8 +1,8 @@
 # Data and Design API
 
-!!! note "Development manual"
+!!! note "Version 0.2.0"
     Use the [matching source and installation instructions](installation.md).
-    This manual covers the development version. Each model guide gives its design requirements and interpretation limits.
+    Each model guide gives its design requirements and interpretation limits.
 
 For a first analysis, use `mfrm_spec(ratings; ..., prior = :default)`,
 `validate_design` and `design_summary`; then consult individual references below
